@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_canvas">#F4F6FA</color>
+    <color name="bg_card">#FFFFFF</color>
+    <color name="bg_card_subtle">#F1F4F9</color>
+    <color name="border_card">#E3E8F0</color>
+    <color name="border_subtle">#EDF1F7</color>
+    <color name="text_primary">#111827</color>
+    <color name="text_secondary">#4B5563</color>
+    <color name="text_muted">#8A94A6</color>
+    <color name="accent">#2563EB</color>
+    <color name="accent_soft">#EAF1FF</color>
+    <color name="accent_border">#93C5FD</color>
+    <color name="ok_bg">#E8F8F0</color>
+    <color name="ok_text">#047857</color>
+    <color name="warn_bg">#FEF5E7</color>
+    <color name="warn_text">#B45309</color>
+    <color name="err_bg">#FDECEC</color>
+    <color name="err_text">#DC2626</color>
+    <color name="slider_thumb_fill">#FFFFFF</color>
+    <color name="slider_tick">#94A3B8</color>
+    <color name="slider_disabled">#DCE2EC</color>
+</resources>

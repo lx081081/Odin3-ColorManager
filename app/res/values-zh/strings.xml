@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">奥丁3色彩管家</string>
+    <string name="status_checking">检测 PServer…</string>
+    <string name="status_ready_fmt">%1$s · 硬件通道就绪</string>
+    <string name="status_enforcing">强制 SELinux · 点此关闭</string>
+    <string name="status_unavailable">未检测到 PServer / Root</string>
+    <string name="master_on">已启用</string>
+    <string name="master_off">已禁用</string>
+
+    <string name="tab_basic">基础调整</string>
+    <string name="tab_rgb">色彩调整</string>
+    <string name="tab_calib">硬件校色</string>
+    <string name="tab_system">系统体检</string>
+
+    <string name="sec_whitepoint">白点色温与色调</string>
+    <string name="sec_rgb">RGB 三通道增益</string>
+    <string name="sec_system">干扰体检与系统</string>
+
+    <string name="lbl_cct">色温 · CIE 2015 2°</string>
+    <string name="lbl_warm">5000K 暖</string>
+    <string name="lbl_cool">8500K 冷</string>
+    <string name="lbl_tint">红绿微调</string>
+    <string name="tint_zero">0 中性</string>
+    <string name="tint_mag">%1$d 偏品红</string>
+    <string name="tint_grn">+%1$d 偏绿</string>
+    <string name="lum_fmt">亮度 %1$d%%</string>
+    <string name="preset_6000_tag">暖白</string>
+    <string name="preset_6500_tag">标准</string>
+    <string name="preset_6800_tag">微冷</string>
+    <string name="preset_7100_tag">冷白</string>
+
+    <string name="lbl_red">红 R</string>
+    <string name="lbl_green">绿 G</string>
+    <string name="lbl_blue">蓝 B</string>
+    <string name="lbl_sat">全局饱和度</string>
+    <string name="lbl_contrast">画面对比度</string>
+
+    <string name="lbl_hw_mode">Odin 3 硬件色彩模式（7 档 3D LUT）</string>
+    <string name="mode_0">自然</string>
+    <string name="mode_256">sRGB</string>
+    <string name="mode_257">鲜艳</string>
+    <string name="mode_258">影院</string>
+    <string name="mode_3">增强</string>
+    <string name="mode_259">复古</string>
+    <string name="mode_260">HDR</string>
+    <string name="mode_0_desc">sRGB / P3 / HDR10 自适应 · D65</string>
+    <string name="mode_256_desc">全局 sRGB 缩限</string>
+    <string name="mode_257_desc">原生广色域</string>
+    <string name="mode_258_desc">DCI-P3 · Gamma 2.6</string>
+    <string name="mode_3_desc">自适应+饱和度增强</string>
+    <string name="mode_259_desc">sRGB · Gamma 2.4</string>
+    <string name="mode_260_desc">HDR亮度提升</string>
+    <string name="mode_gamut_auto">自然</string>
+    <string name="mode_gamut_clamp_srgb">sRGB</string>
+    <string name="mode_gamut_native_d65">鲜艳</string>
+    <string name="mode_gamut_cinema_p3">影院</string>
+    <string name="mode_gamut_adaptive_plus">增强</string>
+    <string name="mode_gamut_bt1886">复古</string>
+    <string name="mode_gamut_hdr_bright_enh">HDR</string>
+
+    <string name="calib_active">校色已生效</string>
+    <string name="calib_reboot">校色待重启</string>
+    <string name="calib_missing">未装校色档 · 去安装</string>
+    <string name="calib_unsupported">非 Odin 3</string>
+    <string name="toast_need_calib">未检测到生效的校色档，可切换到左侧「硬件校色」一键安装</string>
+    <string name="toast_need_reboot">校色档已写入，请重启掌机后再切换全部七档硬件色彩模式</string>
+    <string name="toast_need_upgrade">当前生效为旧版校色档，请在「硬件校色」安装 7 档 D65 并重启</string>
+
+    <string name="dlg_calib_title">Odin 3 硬件校色档</string>
+    <string name="dlg_st_active">已安装并生效</string>
+    <string name="dlg_st_pending">已安装 · 待重启</string>
+    <string name="dlg_st_unconfirmed">已安装 · 待确认</string>
+    <string name="dlg_st_stock">原厂未校色</string>
+    <string name="dlg_st_wrong_dev">机型不匹配</string>
+    <string name="dlg_st_panel_mismatch">面板不匹配</string>
+    <string name="dlg_dev_fmt">设备：%1$s · %2$s · %3$s</string>
+    <string name="dlg_prof_builtin">档案：内置实测 6500K D65（CIE 2015 2° · 7 档）</string>
+    <string name="dlg_prof_legacy">档案：旧版 D65 校色档（可点击下方升级至 7 档）</string>
+    <string name="dlg_prof_custom">档案：自定义校色档（MD5: %1$s）</string>
+    <string name="dlg_prof_none">档案：当前未安装硬件校色档</string>
+    <string name="dlg_calib_note">经奥丁3内置 PServer 通道直写 /data/vendor/display，免脚本、不改系统分区、OTA 无损、与 Odin3-ColorCalib 互通，安装时自动清理隐藏色温与显示滤镜。</string>
+    <string name="dlg_force_panel">我已手动核实内屏为 icna3520 120Hz AMOLED 面板</string>
+    <string name="dlg_btn_install_d65">安装内置 7 档 D65</string>
+    <string name="dlg_btn_import_json">导入自定义 JSON…</string>
+    <string name="dlg_btn_uninstall">卸载并还原原厂</string>
+    <string name="dlg_btn_reboot">立即重启</string>
+    <string name="dlg_btn_close">关闭</string>
+    <string name="dlg_working_install">正在校验并写入硬件校色档，请稍候…</string>
+    <string name="dlg_working_uninstall">正在卸载并还原原厂配置，请稍候…</string>
+    <string name="dlg_confirm_d65_title">安装内置 7 档 6500K D65 校色档</string>
+    <string name="dlg_confirm_d65_msg" formatted="false">将通过 PServer 写入经实测复核的奥丁3 6500K D65 七档硬件校色档（自然 / sRGB / 鲜艳 / 影院 / 复古 / 增强 / HDR），同时清理隐藏色温与显示滤镜。安装后需重启生效，是否继续？</string>
+    <string name="dlg_confirm_custom_title">导入并安装自定义校色档</string>
+    <string name="dlg_confirm_custom_msg">即将校验并安装所选文件：%1$s\n\n仅支持奥丁3 icna3520 面板的 QDCM V3 JSON 档案，安装后需重启生效。是否继续？</string>
+    <string name="dlg_confirm_uninstall_title">卸载并还原原厂</string>
+    <string name="dlg_confirm_uninstall_msg">将删除或恢复首次安装前的硬件校色档与默认色彩模式，完成后需重启掌机生效。是否继续？</string>
+    <string name="dlg_confirm_reboot_title">确认立即重启掌机</string>
+    <string name="dlg_confirm_reboot_msg">请先保存游戏进度。确认立即重启以使硬件校色配置生效吗？</string>
+    <string name="dlg_ok_need_reboot">操作成功！重启掌机解锁进入桌面后即可生效。</string>
+    <string name="dlg_btn_continue">确认继续</string>
+    <string name="dlg_btn_cancel">取消</string>
+    <string name="dlg_btn_reboot_later">稍后手动重启</string>
+    <string name="dlg_panel_match">icna3520 AMOLED 已核验</string>
+    <string name="dlg_panel_unknown">面板待确认</string>
+    <string name="dlg_panel_mismatch">不匹配</string>
+
+    <string name="lbl_audit_card">色彩干扰体检</string>
+    <string name="audit_clean">自检通过</string>
+    <string name="audit_issues_fmt">干扰 ×%1$d</string>
+    <string name="audit_desc_clean">隐藏色温、系统滤镜与奥丁工具箱矩阵均正常</string>
+    <string name="audit_desc_enforcing">「强制 SELinux」已开启，点击前往 Odin 设置关闭</string>
+    <string name="btn_clean_interf">一键清理</string>
+    <string name="btn_audit_detail">详情排查</string>
+    <string name="toast_cleaned">系统隐藏色温与显示滤镜已清理</string>
+    <string name="dlg_audit_title">奥丁3 内部色彩干扰体检报告</string>
+    <string name="dlg_enforcing_title">PServer 通道被「强制 SELinux」拦截</string>
+    <string name="dlg_enforcing_msg">当前「Odin 设置 → 强制 SELinux」处于开启状态，导致第三方应用无法通过 PServerBinder 写入底层硬件参数（奥丁工具箱同样受此限制）。\n\n点击下方「打开 Odin 设置」，滑到底部关闭「强制 SELinux」后返回本应用即可免脚本正常使用。</string>
+    <string name="btn_open_odin_settings">打开 Odin 设置</string>
+    <string name="btn_open_display_settings">显示设置</string>
+    <string name="btn_open_odintools">奥丁工具箱</string>
+
+    <string name="lbl_boot_toggle">开机自动应用</string>
+    <string name="desc_boot_toggle">重启后自动恢复当前白点、RGB、饱和度与对比度</string>
+    <string name="lbl_battery">后台电池优化</string>
+    <string name="battery_ignored">已不受限制</string>
+    <string name="battery_restricted">点击放行</string>
+    <string name="btn_reset">全部重置</string>
+    <string name="btn_reset_short">重置</string>
+    <string name="toast_reset">已恢复默认中性输出</string>
+    <string name="toast_failed">执行失败：%1$s</string>
+    <string name="toast_mode_set">已切换至「%1$s」</string>
+    <string name="sys_meta_fmt">%1$s · %2$s · %3$s\n矩阵 %4$s</string>
+    <string name="sys_diag_title">硬件输出诊断</string>
+    <string name="ver_footer_fmt">奥丁3色彩管家 v%1$s · GPL-3.0</string>
+
+    <string name="preview_scene_natural">实景</string>
+    <string name="preview_scene_game">游戏</string>
+    <string name="preview_scene_chart">色卡</string>
+    <string name="preview_scene_hdr">HDR</string>
+    <string name="preview_scene_custom">相册</string>
+    <string name="preview_compare">对比</string>
+    <string name="preview_comparing">原屏中</string>
+    <string name="preview_fullscreen_hint">点击全屏</string>
+    <string name="preview_change_img">更换图片</string>
+    <string name="preview_pick_prompt">点击从相册选择参考图片\n（支持 SDR / Ultra HDR / 10-bit 照片与游戏截图）</string>
+    <string name="preview_summary_fmt">%1$dK · 饱和度%2$d%% · 对比度%3$d%% · %4$s</string>
+    <string name="preview_summary_off_fmt">已禁用 · %1$s</string>
+    <string name="preview_summary_off">已禁用 · 原生输出</string>
+    <string name="preview_pick_failed">无法读取所选图片</string>
+    <string name="hdr_to_chart">切测试图</string>
+    <string name="hdr_to_photo">切实景图</string>
+    <string name="hdr_badge_photo">HDR10 · BT.2020 PQ · 725 nit OLED</string>
+</resources>

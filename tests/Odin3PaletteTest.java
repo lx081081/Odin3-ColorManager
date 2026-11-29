@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+import com.odin3.palette.ColorMath;
+import com.odin3.palette.InterferenceAuditor;
+import com.odin3.palette.PServerExecutor;
+import com.odin3.palette.SurfaceFlingerEngine;
+import com.odin3.palette.TunerPrefs;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Locale;
+import java.util.zip.GZIPInputStream;
+
+/**
+ * Pure JVM test suite covering:
+ *  - ColorMath (CIE 2015 2deg daylight solver, UCS tint, RGB gains, midpoint-anchored contrast, safety floor)
+ *  - InterferenceAuditor (clean device, Mode 1 1.1x non-false-positive, OdinTools override under contrast+RGB,
+ *    builtin D65 MD5 match, hidden AYN color temp wheel, Android filters, SELinux enforcing)
+ *  - SurfaceFlingerEngine (<= 240-byte pservice command cap even with negative contrast offsets,
+ *    Mode 1 1.1x preservation, bypass)
+ *  - Bundled QDCM gzip archive SHA-256 & MD5 integrity
+ */
+public final class Odin3PaletteTest {
+
+    private static final String EXPECTED_SHA256 =
+            "5d1f53c899d08d17fea8d3e63a9016b6579c869e3202e224e52fa34843dc0b25";
+    private static final String EXPECTED_MD5 =
+            "41274effc7271b7a7bedea05cc0320d7";
+    private static final String LEGACY_3MODE_MD5 =
+            "fc059b86bb2c6bcf6bf2e0e2621da3cb";
+
+    private static void check(boolean cond, String msg) {
+        if (!cond) {
+            throw new AssertionError("FAILED: " + msg);
+        }
+    }
+
+    private static void checkClose(float actual, float expected, float eps, String msg) {
+        if (Math.abs(actual - expected) > eps) {
+            throw new AssertionError("FAILED: " + msg + " (got=" + actual + ", expected=" + expected + ")");
+        }
+    }
+
+    private static void testColorMath() {
+        ColorMath.Result neutral = ColorMath.compute(6500, 0, 100, 100, 100, 100);
+        check(neutral.isIdentity, "6500K neutral contrast 100% must be identity");
+        checkClose(neutral.mR, 1.0f, 1e-4f, "neutral mR");
+        checkClose(neutral.tR, 0.0f, 1e-4f, "neutral tR");
+        check(neutral.lumRetentionPct == 100, "neutral lum retention 100%");
+
+        ColorMath.Result warm = ColorMath.compute(6000, 0, 100, 100, 100, 100);
+        check(!warm.isIdentity, "6000K warm is non-identity");
+        check(warm.r > warm.g && warm.g > warm.b, "6000K R > G > B");
+        checkClose(warm.r, 1.0f, 1e-4f, "6000K normalized max=1");
+
+        ColorMath.Result cool = ColorMath.compute(7100, 0, 100, 100, 100, 100);
+        check(cool.b > cool.g && cool.g > cool.r, "7100K B > G > R");
+        checkClose(cool.b, 1.0f, 1e-4f, "7100K normalized max=1");
+
+        ColorMath.Result greenTint = ColorMath.compute(6500, 8, 100, 100, 100, 100);
+        check(greenTint.g > greenTint.r && greenTint.g > greenTint.b, "+tint raises G relative to R/B");
+
+        ColorMath.Result magTint = ColorMath.compute(6500, -8, 100, 100, 100, 100);
+        check(magTint.g < magTint.r && magTint.g < magTint.b, "-tint lowers G relative to R/B");
+
+        // Midpoint-anchored contrast check: f(0.5) = 0.5 * m + t == 0.5 * r
+        ColorMath.Result hiCon = ColorMath.compute(6500, 0, 100, 100, 100, 130);
+        check(!hiCon.isIdentity, "130% contrast is non-identity");
+        checkClose(hiCon.mR, 1.30f, 1e-4f, "130% contrast mR");
+        checkClose(hiCon.tR, -0.15f, 1e-4f, "130% contrast tR");
+        checkClose(0.5f * hiCon.mR + hiCon.tR, 0.5f, 1e-4f, "midpoint 0.5 invariant at 130%");
+
+        ColorMath.Result loCon = ColorMath.compute(6000, 0, 100, 90, 80, 70);
+        checkClose(0.5f * loCon.mG + loCon.tG, 0.5f * loCon.g, 1e-4f, "midpoint 0.5 invariant at 70%");
+
+        // Extreme minimum floor test
+        ColorMath.Result extreme = ColorMath.compute(5000, -10, 50, 50, 50, 100);
+        check(extreme.r >= 0.15f && extreme.g >= 0.15f && extreme.b >= 0.15f, "0.15 hardware floor holds");
+    }
+
+    private static void testSurfaceFlingerCommandBudget() {
+        int[] modes = new int[] { 0, 1, 3, 256, 257, 258, 259, 260 };
+        for (int mode : modes) {
+            check(SurfaceFlingerEngine.isSupportedHwMode(mode), "Mode " + mode + " must be supported");
+        }
+        check(!SurfaceFlingerEngine.isSupportedHwMode(2), "Mode 2 must not be supported");
+        TunerPrefs.Config[] configs = new TunerPrefs.Config[] {
+                TunerPrefs.Config.defaults(false),
+                new TunerPrefs.Config(true, 6000, 0, 100, 100, 100, 100, 100, false),
+                // Worst-case UTF-8 length: 3 negative 4-decimal contrast offsets + 3 diagonals + 1.650 sat
+                new TunerPrefs.Config(true, 5000, -10, 50, 77, 83, 150, 130, true),
+                new TunerPrefs.Config(true, 6500, 0, 100, 100, 100, 150, 130, false),
+                new TunerPrefs.Config(true, 8500, 10, 99, 98, 97, 0, 70, false),
+                new TunerPrefs.Config(false, 6000, 5, 80, 90, 95, 130, 120, false),
+        };
+        int maxLen = 0;
+        for (int mode : modes) {
+            for (TunerPrefs.Config cfg : configs) {
+                String cmd = SurfaceFlingerEngine.buildApplyCommand(cfg, mode);
+                int len = cmd.getBytes(StandardCharsets.UTF_8).length;
+                if (len > maxLen) maxLen = len;
+                check(len <= PServerExecutor.MAX_PSERVER_CMD_BYTES,
+                        "Command exceeds 240 B (" + len + " B): " + cmd);
+                check(!cmd.contains("\n"), "Command must be single line");
+                check(cmd.endsWith(";echo OK"), "Command must emit single OK line");
+            }
+        }
+        System.out.println("Worst-case PServer SurfaceFlinger command length: " + maxLen + " / 240 bytes");
+
+        // Mode 1 native 1.10x preservation
+        String m1Neutral = SurfaceFlingerEngine.buildApplyCommand(TunerPrefs.Config.defaults(false), 1);
+        check(m1Neutral.contains("1022 f 1.100"), "Mode 1 neutral preserves 1.100: " + m1Neutral);
+
+        String m0Neutral = SurfaceFlingerEngine.buildApplyCommand(TunerPrefs.Config.defaults(false), 0);
+        check(m0Neutral.contains("1022 f 1.000"), "Mode 0 neutral uses 1.000: " + m0Neutral);
+
+        String m1Bypass = SurfaceFlingerEngine.buildApplyCommand(
+                new TunerPrefs.Config(false, 6000, 0, 100, 100, 100, 130, 125, false), 1);
+        check(m1Bypass.contains("1015 i32 0") && m1Bypass.contains("1022 f 1.100"),
+                "Mode 1 bypass restores 1.100: " + m1Bypass);
+
+        // Contrast translation included in 1015 column 3
+        String con130 = SurfaceFlingerEngine.buildApplyCommand(
+                new TunerPrefs.Config(true, 6500, 0, 100, 100, 100, 100, 130, false), 0);
+        check(con130.contains("f 1.3000") && con130.contains("f -0.1500"),
+                "130% contrast must write 1.3000 diag and -0.1500 offset: " + con130);
+    }
+
+    private static void testInterferenceAuditor() {
+        String cleanProbe = ""
+                + "MODEL=Odin3\n"
+                + "DEVICE=Odin3\n"
+                + "SOC=CQ8725S\n"
+                + "PANEL=icna3520_amoled_panel_with_DSC\n"
+                + "PANEL_STATE=match\n"
+                + "HARDWARE_OK=1\n"
+                + "SYSMODE=0\n"
+                + "ACTIVATION=rebooted\n"
+                + "DATA_MD5=" + EXPECTED_MD5 + "\n"
+                + "ODINTOOLS_PKG=package:/data/app/de.langerhans.odintools/base.apk\n"
+                + "CUST_COLORTEMP=-1\n"
+                + "NIGHT_DISPLAY=0\n"
+                + "REDUCE_BRIGHT=0\n"
+                + "DALTONIZER=0\n"
+                + "INVERSION=0\n"
+                + "SELINUX_ENFORCE_SETTING=0\n"
+                + "SELINUX_MODE=Permissive\n"
+                + "---SF---\n"
+                + "  ColorMode::NATIVE ColorMode::SRGB ColorMode::DISPLAY_P3\n"
+                + "  mode: 7 RIs { 0 1 256 257 258 259 260 }\n"
+                + "  mode: 9 RIs { 0 1 256 257 258 259 260 }\n"
+                + "  colorTransformMatrix=[[1.000,0.000,0.000,0.000],[0.000,1.000,0.000,0.000],[0.000,0.000,1.000,0.000],[0.000,0.000,0.000,1.000]]\n";
+
+        InterferenceAuditor.AuditReport clean = InterferenceAuditor.parseProbe(
+                cleanProbe, true, false, "PServer", 100, false);
+        check(clean.isTargetMatch(), "Target matches Odin3 icna3520");
+        check(clean.calibActive && clean.extendedModesActive && clean.hdrBrightModesActive
+                && clean.calibFilePresent && clean.isBuiltinD65,
+                "Calib active, 7-mode extended + HDR Bright RIs active & builtin D65");
+        check(!clean.isLegacyBuiltinD65, "New 7-mode must not be marked legacy");
+        check(clean.isModeSupportedByHwc(0) && clean.isModeSupportedByHwc(3)
+                && clean.isModeSupportedByHwc(256) && clean.isModeSupportedByHwc(257)
+                && clean.isModeSupportedByHwc(258) && clean.isModeSupportedByHwc(259)
+                && clean.isModeSupportedByHwc(260), "All 7 hardware modes must be supported");
+        check(clean.canOperate(false), "canOperate on verified match");
+        check(clean.issues.isEmpty(), "Clean probe must have 0 issues, got: " + clean.issues.size());
+
+        // Companion Odin3-ColorCalib 3-mode probe: base 0/3 usable, extended 256..260 gated until 7-mode upgrade+reboot
+        String legacyProbe = cleanProbe
+                .replace(EXPECTED_MD5, LEGACY_3MODE_MD5)
+                .replace("mode: 7 RIs { 0 1 256 257 258 259 260 }", "mode: 7 RIs { 0 1 }")
+                .replace("mode: 9 RIs { 0 1 256 257 258 259 260 }", "mode: 9 RIs { 0 1 }");
+        InterferenceAuditor.AuditReport legacy = InterferenceAuditor.parseProbe(
+                legacyProbe, true, false, "PServer", 100, false);
+        check(legacy.calibActive && !legacy.extendedModesActive && !legacy.hdrBrightModesActive
+                && legacy.isLegacyBuiltinD65 && !legacy.isBuiltinD65,
+                "Companion 3-mode probe must flag isLegacyBuiltinD65 & !extendedModesActive");
+        check(legacy.isModeSupportedByHwc(0) && legacy.isModeSupportedByHwc(3)
+                && !legacy.isModeSupportedByHwc(256), "Companion 3-mode HWC supports 0/3 but not 256");
+
+        // Custom profile MD5 must mark isBuiltinD65 == false
+        InterferenceAuditor.AuditReport custom = InterferenceAuditor.parseProbe(
+                cleanProbe.replace(EXPECTED_MD5, "0123456789abcdef0123456789abcdef"),
+                true, false, "PServer", 100, false);
+        check(custom.calibFilePresent && !custom.isBuiltinD65, "Custom MD5 must not match builtin D65");
+
+        // Uninitialized 0 for hidden custom color temp must remain neutral
+        InterferenceAuditor.AuditReport zeroCt = InterferenceAuditor.parseProbe(
+                cleanProbe.replace("CUST_COLORTEMP=-1", "CUST_COLORTEMP=0"),
+                true, false, "PServer", 100, false);
+        check(zeroCt.issues.isEmpty(), "CUST_COLORTEMP=0 must be treated as neutral");
+
+        // First-time install before reboot: file present, but SurfaceFlinger still lacks ColorMode::SRGB
+        String pendingStockProbe = cleanProbe
+                .replace("ACTIVATION=rebooted", "ACTIVATION=pending")
+                .replace("ColorMode::NATIVE ColorMode::SRGB ColorMode::DISPLAY_P3", "ColorMode::NATIVE");
+        InterferenceAuditor.AuditReport pending = InterferenceAuditor.parseProbe(
+                pendingStockProbe, true, false, "PServer", 100, false);
+        check(!pending.calibActive && pending.calibFilePresent, "First-time install before reboot must wait for reboot");
+
+        // Uninstall before reboot: SurfaceFlinger still shows ColorMode::SRGB, but DATA_MD5 is empty
+        String uninstalledProbe = cleanProbe.replace("DATA_MD5=" + EXPECTED_MD5, "DATA_MD5=");
+        InterferenceAuditor.AuditReport uninstalled = InterferenceAuditor.parseProbe(
+                uninstalledProbe, true, false, "PServer", 100, false);
+        check(!uninstalled.calibActive && !uninstalled.calibFilePresent, "Uninstalled file must mark inactive");
+
+        // Mode 1 native 1.1x saturation matrix must NOT trigger OdinTools false positive
+        String mode1Probe = cleanProbe
+                .replace("SYSMODE=0", "SYSMODE=1")
+                .replace(
+                        "[[1.000,0.000,0.000,0.000],[0.000,1.000,0.000,0.000],[0.000,0.000,1.000,0.000],[0.000,0.000,0.000,1.000]]",
+                        "[[1.0787,-0.0715,-0.0072,0.000],[-0.0213,1.0285,-0.0072,0.000],[-0.0213,-0.0715,1.0928,0.000],[0.000,0.000,0.000,1.000]]");
+        InterferenceAuditor.AuditReport m1 = InterferenceAuditor.parseProbe(
+                mode1Probe, true, false, "PServer", 100, false);
+        check(m1.issues.isEmpty(), "Mode 1 native 1.1x must NOT be flagged, got: " + m1.issues.size());
+
+        // Contrast 120% + 1.0x sat must NOT trigger OdinTools false positive (row normalization cancels 1.2x!)
+        String contrastProbe = cleanProbe.replace(
+                "[[1.000,0.000,0.000,0.000],[0.000,1.000,0.000,0.000],[0.000,0.000,1.000,0.000],[0.000,0.000,0.000,1.000]]",
+                "[[1.200,0.000,0.000,-0.100],[0.000,1.200,0.000,-0.100],[0.000,0.000,1.200,-0.100],[0.000,0.000,0.000,1.000]]");
+        InterferenceAuditor.AuditReport con = InterferenceAuditor.parseProbe(
+                contrastProbe, true, false, "PServer", 100, true);
+        check(con.issues.isEmpty(), "120% contrast with neutral sat must NOT be flagged");
+
+        // OdinTools 1.3x override combined with 6000K RGB scaling MUST be caught
+        String otProbe = cleanProbe.replace(
+                "[[1.000,0.000,0.000,0.000],[0.000,1.000,0.000,0.000],[0.000,0.000,1.000,0.000],[0.000,0.000,0.000,1.000]]",
+                "[[1.2362,-0.2146,-0.0217,0.000],[-0.0606,1.0312,-0.0206,0.000],[-0.0561,-0.1888,1.1249,0.000],[0.000,0.000,0.000,1.000]]");
+        InterferenceAuditor.AuditReport ot = InterferenceAuditor.parseProbe(
+                otProbe, true, false, "PServer", 100, true);
+        check(ot.issues.size() == 1 && "odintools_sat".equals(ot.issues.get(0).key),
+                "OdinTools 1.3x override under RGB scaling must be caught");
+
+        // Same matrix when Odin3 Color Manager itself set satPct=130 must NOT be flagged
+        InterferenceAuditor.AuditReport ownSat = InterferenceAuditor.parseProbe(
+                otProbe, true, false, "PServer", 130, true);
+        check(ownSat.issues.isEmpty(), "Own 130% saturation must NOT be flagged as OdinTools");
+
+        // All 5 system interference flags + SELinux enforcing
+        String dirtyProbe = cleanProbe
+                .replace("CUST_COLORTEMP=-1", "CUST_COLORTEMP=-524289")
+                .replace("NIGHT_DISPLAY=0", "NIGHT_DISPLAY=1")
+                .replace("REDUCE_BRIGHT=0", "REDUCE_BRIGHT=1")
+                .replace("DALTONIZER=0", "DALTONIZER=1")
+                .replace("INVERSION=0", "INVERSION=1")
+                .replace("SELINUX_ENFORCE_SETTING=0", "SELINUX_ENFORCE_SETTING=1")
+                .replace("SELINUX_MODE=Permissive", "SELINUX_MODE=Enforcing");
+        InterferenceAuditor.AuditReport dirty = InterferenceAuditor.parseProbe(
+                dirtyProbe, true, false, "su", 100, false);
+        check(dirty.issues.size() == 6, "Expected 6 issues on dirty probe, got " + dirty.issues.size());
+        check(dirty.cleanableCount == 5, "Expected 5 auto-cleanable issues, got " + dirty.cleanableCount);
+    }
+
+    private static void testBundledQdcmIntegrity() throws Exception {
+        File gz = new File("app/assets/qdcm_d65.json.gz");
+        check(gz.isFile(), "Bundled app/assets/qdcm_d65.json.gz must exist");
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
+        MessageDigest md5 = MessageDigest.getInstance("MD5");
+        long total = 0;
+        try (FileInputStream fis = new FileInputStream(gz);
+             GZIPInputStream gzis = new GZIPInputStream(fis)) {
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = gzis.read(buf)) != -1) {
+                sha.update(buf, 0, n);
+                md5.update(buf, 0, n);
+                total += n;
+            }
+        }
+        String gotSha = toHex(sha.digest());
+        String gotMd5 = toHex(md5.digest());
+        check(total > 100_000, "Decompressed QDCM JSON size sanity (" + total + ")");
+        check(EXPECTED_SHA256.equals(gotSha), "Bundled QDCM SHA-256 mismatch: " + gotSha);
+        check(EXPECTED_MD5.equals(gotMd5), "Bundled QDCM MD5 mismatch: " + gotMd5);
+    }
+
+    private static String toHex(byte[] d) {
+        StringBuilder sb = new StringBuilder(d.length * 2);
+        for (byte b : d) {
+            sb.append(String.format(Locale.US, "%02x", b & 0xFF));
+        }
+        return sb.toString();
+    }
+
+    public static void main(String[] args) throws Exception {
+        testColorMath();
+        testSurfaceFlingerCommandBudget();
+        testInterferenceAuditor();
+        testBundledQdcmIntegrity();
+        System.out.println("ALL ODIN3-PALETTE JVM TESTS PASSED!");
+    }
+}

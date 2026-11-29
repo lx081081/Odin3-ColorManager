@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Odin3 Color Manager</string>
+    <string name="status_checking">Checking PServer…</string>
+    <string name="status_ready_fmt">%1$s · Ready</string>
+    <string name="status_enforcing">Force SeLinux · Fix</string>
+    <string name="status_unavailable">PServer / Root Unavailable</string>
+    <string name="master_on">Active</string>
+    <string name="master_off">Bypass</string>
+
+    <string name="tab_basic">Tone</string>
+    <string name="tab_rgb">Color</string>
+    <string name="tab_calib">Profile</string>
+    <string name="tab_system">Audit</string>
+
+    <string name="sec_whitepoint">White Point &amp; Tint</string>
+    <string name="sec_rgb">RGB Channel Gain</string>
+    <string name="sec_system">Audit &amp; System</string>
+
+    <string name="lbl_cct">Color Temp (CIE 2015 2°)</string>
+    <string name="lbl_warm">5000K</string>
+    <string name="lbl_cool">8500K</string>
+    <string name="lbl_tint">Green / Magenta Tint</string>
+    <string name="tint_zero">0 Neutral</string>
+    <string name="tint_mag">%1$d Magenta</string>
+    <string name="tint_grn">+%1$d Green</string>
+    <string name="lum_fmt">Lum %1$d%%</string>
+    <string name="preset_6000_tag">Warm</string>
+    <string name="preset_6500_tag">D65</string>
+    <string name="preset_6800_tag">Crisp</string>
+    <string name="preset_7100_tag">Cool</string>
+
+    <string name="lbl_red">R</string>
+    <string name="lbl_green">G</string>
+    <string name="lbl_blue">B</string>
+    <string name="lbl_sat">Global Saturation</string>
+    <string name="lbl_contrast">Contrast</string>
+
+    <string name="lbl_hw_mode">Odin 3 Hardware Modes (7× 3D LUT)</string>
+    <string name="mode_0">Natural</string>
+    <string name="mode_256">sRGB</string>
+    <string name="mode_257">Vivid</string>
+    <string name="mode_258">Cinema</string>
+    <string name="mode_3">Enhance</string>
+    <string name="mode_259">Retro</string>
+    <string name="mode_260">HDR</string>
+    <string name="mode_0_desc">sRGB / P3 / HDR10 Adaptive · D65</string>
+    <string name="mode_256_desc">Global sRGB Clamp</string>
+    <string name="mode_257_desc">Native Wide Gamut</string>
+    <string name="mode_258_desc">DCI-P3 · Gamma 2.6</string>
+    <string name="mode_3_desc">Adaptive + Saturation</string>
+    <string name="mode_259_desc">sRGB · Gamma 2.4</string>
+    <string name="mode_260_desc">HDR Brightness Boost</string>
+    <string name="mode_gamut_auto">Natural</string>
+    <string name="mode_gamut_clamp_srgb">sRGB</string>
+    <string name="mode_gamut_native_d65">Vivid</string>
+    <string name="mode_gamut_cinema_p3">Cinema</string>
+    <string name="mode_gamut_adaptive_plus">Enhance</string>
+    <string name="mode_gamut_bt1886">Retro</string>
+    <string name="mode_gamut_hdr_bright_enh">HDR</string>
+
+    <string name="calib_active">Profile Active</string>
+    <string name="calib_reboot">Reboot Needed</string>
+    <string name="calib_missing">Install Profile</string>
+    <string name="calib_unsupported">Non-Odin 3</string>
+    <string name="toast_need_calib">No active profile detected. Open Profile tab to install the built-in D65 profile.</string>
+    <string name="toast_need_reboot">Profile installed — reboot Odin 3 to activate all 7 hardware color modes.</string>
+    <string name="toast_need_upgrade">Legacy profile is active. Install the built-in 7-mode D65 profile and reboot.</string>
+
+    <string name="dlg_calib_title">Odin 3 Hardware Profile</string>
+    <string name="dlg_st_active">Installed &amp; Active</string>
+    <string name="dlg_st_pending">Reboot Needed</string>
+    <string name="dlg_st_unconfirmed">Unconfirmed</string>
+    <string name="dlg_st_stock">Stock (Uncalibrated)</string>
+    <string name="dlg_st_wrong_dev">Device Mismatch</string>
+    <string name="dlg_st_panel_mismatch">Panel Mismatch</string>
+    <string name="dlg_dev_fmt">Device: %1$s · %2$s · %3$s</string>
+    <string name="dlg_prof_builtin">Profile: Built-in 6500K D65 (CIE 2015 2° · 7 Modes)</string>
+    <string name="dlg_prof_legacy">Profile: Legacy D65 Profile (Upgrade to 7 Modes below)</string>
+    <string name="dlg_prof_custom">Profile: Custom QDCM JSON (MD5: %1$s)</string>
+    <string name="dlg_prof_none">Profile: None installed</string>
+    <string name="dlg_calib_note">Installs directly via Odin 3 PServer to /data/vendor/display — script-free, OTA-safe, shared backup with Odin3-ColorCalib, and auto-cleans hidden system color filters.</string>
+    <string name="dlg_force_panel">I manually verified the internal panel is icna3520 120Hz AMOLED</string>
+    <string name="dlg_btn_install_d65">Install 7-Mode D65</string>
+    <string name="dlg_btn_import_json">Import Custom JSON…</string>
+    <string name="dlg_btn_uninstall">Uninstall &amp; Restore</string>
+    <string name="dlg_btn_reboot">Reboot Now</string>
+    <string name="dlg_btn_close">Close</string>
+    <string name="dlg_working_install">Validating &amp; installing QDCM V3 profile…</string>
+    <string name="dlg_working_uninstall">Uninstalling profile &amp; restoring stock config…</string>
+    <string name="dlg_confirm_d65_title">Install Built-in 7-Mode 6500K D65 Profile</string>
+    <string name="dlg_confirm_d65_msg" formatted="false">Write the verified Odin 3 CIE 2015 2° 6500K D65 7-mode hardware profile (Natural / sRGB / Vivid / Cinema / Retro / Enhance / HDR) via PServer and clean system color filters?\n\nA reboot is required afterwards.</string>
+    <string name="dlg_confirm_custom_title">Import &amp; Install Custom Profile</string>
+    <string name="dlg_confirm_custom_msg">Validate and install selected file: %1$s\n\nOnly Odin 3 icna3520 QDCM V3 JSON profiles are supported. A reboot is required afterwards.</string>
+    <string name="dlg_confirm_uninstall_title">Uninstall &amp; Restore Stock</string>
+    <string name="dlg_confirm_uninstall_msg">Restore the pre-install calibration file and default display mode? A reboot is required afterwards.</string>
+    <string name="dlg_confirm_reboot_title">Reboot Odin 3 Now?</string>
+    <string name="dlg_confirm_reboot_msg">Please save any open game progress first. Reboot now to activate hardware color calibration?</string>
+    <string name="dlg_ok_need_reboot">Success! Reboot Odin 3 to activate the change.</string>
+    <string name="dlg_btn_continue">Continue</string>
+    <string name="dlg_btn_cancel">Cancel</string>
+    <string name="dlg_btn_reboot_later">Reboot Later</string>
+    <string name="dlg_panel_match">icna3520 AMOLED Verified</string>
+    <string name="dlg_panel_unknown">Panel Unconfirmed</string>
+    <string name="dlg_panel_mismatch">Mismatch</string>
+
+    <string name="lbl_audit_card">Color Interference Audit</string>
+    <string name="audit_clean">Clean</string>
+    <string name="audit_issues_fmt">%1$d Issue(s)</string>
+    <string name="audit_desc_clean">Hidden color wheel, filters &amp; OdinTools matrix are clean</string>
+    <string name="audit_desc_enforcing">Force SeLinux is ON — open Odin Settings to turn it OFF</string>
+    <string name="btn_clean_interf">Clean</string>
+    <string name="btn_audit_detail">Report</string>
+    <string name="toast_cleaned">System color interferences cleaned</string>
+    <string name="dlg_audit_title">Odin 3 Color Interference Audit</string>
+    <string name="dlg_enforcing_title">PServer Blocked by Force SeLinux</string>
+    <string name="dlg_enforcing_msg">Odin Settings → Force SeLinux is currently ON, which blocks third-party apps from calling PServerBinder.\n\nTap "Odin Settings", scroll to the bottom, turn OFF "Force SeLinux", and return to this app.</string>
+    <string name="btn_open_odin_settings">Odin Settings</string>
+    <string name="btn_open_display_settings">Display Settings</string>
+    <string name="btn_open_odintools">OdinTools</string>
+
+    <string name="lbl_boot_toggle">Apply automatically on boot</string>
+    <string name="desc_boot_toggle">Restore white point, RGB, saturation &amp; contrast after reboot</string>
+    <string name="lbl_battery">Battery optimization</string>
+    <string name="battery_ignored">Unrestricted</string>
+    <string name="battery_restricted">Set Unrestricted</string>
+    <string name="btn_reset">Reset All Tuning</string>
+    <string name="btn_reset_short">Reset</string>
+    <string name="toast_reset">Live tuning restored to neutral</string>
+    <string name="toast_failed">Failed: %1$s</string>
+    <string name="toast_mode_set">Switched to %1$s</string>
+    <string name="sys_meta_fmt">%1$s · %2$s · %3$s\nMatrix %4$s</string>
+    <string name="sys_diag_title">Hardware Pipeline Status</string>
+    <string name="ver_footer_fmt">Odin3 Color Manager v%1$s · GPL-3.0</string>
+
+    <string name="preview_scene_natural">Photo</string>
+    <string name="preview_scene_game">Game</string>
+    <string name="preview_scene_chart">Chart</string>
+    <string name="preview_scene_hdr">HDR</string>
+    <string name="preview_scene_custom">Album</string>
+    <string name="preview_compare">A/B</string>
+    <string name="preview_comparing">Raw</string>
+    <string name="preview_fullscreen_hint">Fullscreen</string>
+    <string name="preview_change_img">Change</string>
+    <string name="preview_pick_prompt">Tap to pick a reference photo\n(SDR / Ultra HDR / 10-bit photos &amp; screenshots)</string>
+    <string name="preview_summary_fmt">%1$dK · Sat %2$d%% · Con %3$d%% · %4$s</string>
+    <string name="preview_summary_off_fmt">Bypass · %1$s</string>
+    <string name="preview_summary_off">Bypass · Native Output</string>
+    <string name="preview_pick_failed">Unable to load selected image</string>
+    <string name="hdr_to_chart">Test Chart</string>
+    <string name="hdr_to_photo">HDR Photo</string>
+    <string name="hdr_badge_photo">HDR10 · BT.2020 PQ · 725 nit OLED</string>
+</resources>
