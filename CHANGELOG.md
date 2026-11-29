@@ -1,17 +1,19 @@
-# Changelog
+# 奥丁3色彩管家（Odin3 Color Manager）更新记录
 
 ## v1.0.0
 
-- **3-Pane Handheld Color Management Studio**: Zero-scroll 1080p landscape studio for AYN Odin 3 (`SM8750 CQ8725S` / `icna3520` 120 Hz AMOLED) — Left Navigation Rail (`Tone` / `Color` / `Profile` / `Audit`) · Center Focused Controls · Right Live Multi-Scene Preview, with adaptive Light & Dark themes, responsive portrait fallback, auto-sizing single-line card subtitles, and D-pad focus navigation.
-- **Script-Free QDCM V3 Hardware Profile Manager (`PServerBinder`)**: Bundles the closed-loop measured CIE 2015 2° 6500K D65 7-mode QDCM V3 HPM profile (`app/assets/qdcm_d65.json.gz`, uncompressed SHA-256 `5d1f53c8...` / MD5 `41274eff...`, 22 hardware entries, 7× 17³ PostBlend 3D LUTs, 3× 16-bit HPM `PostBlendIGC` curves `2.2 / 2.4 / 2.6`, and per-layer 725 nit OLED HDR10 PQ XML). Supports one-tap install (including seamless upgrade from `Odin3-ColorCalib` 3-mode profiles), custom `.json` SAF import, atomic factory rollback, and guided reboot directly via Odin 3's native `PServerBinder` (with automatic `su` fallback).
-- **Seven Hardware 3D LUT Color Modes (Zero-Scroll 1+3+3 Bento Grid, Full SDR sRGB/P3 & True HDR10 Coverage)**:
-  - **Natural (`Mode 0`, `RI 1`)**: Adaptive sRGB / Display P3 / HDR10 CIE 2015 2° D65 closed-loop reference (`Avg dE00 = 0.44`).
-  - **sRGB (`Mode 256`, `RI 256`)**: Global hardware sRGB gamut clamp (Gamma 2.2) without double-clamping sRGB layers.
-  - **Vivid (`Mode 257`, `RI 257`)**: Full `icna3520` OLED native wide gamut locked to CIE 2015 2° D65 white & neutral gray.
-  - **Cinema (`Mode 258`, `RI 258`)**: Accurate DCI-P3 D65 primaries paired with dedicated 16-bit HPM **Gamma 2.6** IGC (HDR10 keeps ST.2084 PQ).
-  - **Retro (`Mode 259`, `RI 259`)**: Global hardware sRGB gamut clamp paired with dedicated 16-bit HPM **Gamma 2.4** (`ITU-R BT.1886` on `0 nit` OLED) for retro emulators, classic console games, and SDR anime (HDR10 keeps ST.2084 PQ).
-  - **Enhance (`Mode 3`, `RI 2`)**: Adaptive gamut + OKLab `+20%` chroma boost with 85% human skin-tone protection and exact D65 neutral lock across SDR & HDR10.
-  - **HDR (`Mode 260`, `RI 260`)**: Pre-blend per-layer Qualcomm `SDE VIG` 3D LUT `1.8×` HDR10 brightening (CIE XYZ chromaticity-preserving, `0 nit` true black, smooth `725 nit` highlight roll-off) paired with OKLab `+20%` skin-safe vibrant 3D LUT — brightens only hardware HDR10 layers while leaving surrounding SDR UI untouched.
-- **Internal Odin 3 Color Interference Auditor & Cleanup**: Header status pill (`自检通过` / `Clean`) + dedicated **Audit** tab detecting hidden AYN color temperature wheel, Night Light, Extra Dim, Accessibility Color Correction/Inversion, Force SeLinux, and OdinTools `SurfaceFlinger 1022` overrides (canceling active RGB/contrast scaling and preserving Mode 1's `1.1×` boost), with one-tap **Clean** and shortcuts to OdinTools / Display Settings / Odin Settings.
-- **Zero-Reboot Live Hardware Tuning**: CIE 2015 2° white point (`5000–8500 K` + 4 presets), CIE 1960 UCS green/magenta tint (`-10..+10`), independent R/G/B gains (`50%–100%`, `0.15` floor), global saturation (`0%–150%`), and midpoint-anchored **Contrast** (`70%–130%` via 4×4 affine matrix strictly `<= 206 B` under `PServerBinder`'s 240 B limit), plus master bypass switch and opt-in Direct-Boot auto-apply (OFF by default).
-- **Multi-Scene SDR & Direct 10-bit `SDE VIG` 725 nit HDR10 Preview**: Curated **Photo**, **Game**, native 24-patch **Chart**, genuine **10-bit `RGBA_1010102` + `DATASPACE_BT2020_PQ` HDR10** surface (1:1 pre-rotated directly onto Qualcomm's 10-bit `SDE VIG` hardware pipe with zero 8-bit `GPU_TARGET` fallback; 1000 nit night scene + one-tap 50–4000 nit PQ test chart with `725 Odin 3` marker), and lossless **Album** import (Ultra HDR / 10-bit aware), complete with press-and-hold **A/B** hardware bypass comparison and **Fullscreen** preview.
+### 简体中文（AYN Odin 3 首发版本）
+
+- **免 Root / 免脚本硬件校色**：直连奥丁3系统内置 `PServerBinder`，内置闭环实测 CIE 2015 2° 6500K D65 七档 QDCM V3 HPM 校色档（`SHA-256 5d1f53c8...`），支持一键写入、导入自定义 `.json` 与一键还原原厂（不改系统分区、OTA 无损）。
+- **七档硬件 3D LUT 色彩模式**：一屏零滚动 1+3+3 卡片免重启瞬切——**自然**（自适应 D65）、**sRGB**（全局缩限）、**鲜艳**（原生广色域）、**影院**（DCI-P3 · Gamma 2.6）、**复古**（sRGB · BT.1886 Gamma 2.4）、**增强**（自适应 + OKLab `+20%` 护色增强）与 **HDR**（混叠前逐图层 `VIG` 3D LUT `1.8×` 提亮 + `+20%` 增强，周围 SDR 界面亮度零变化）。
+- **内部色彩干扰自检与清理**：自动检测隐藏色温色轮、护眼、极暗、无障碍滤镜、OdinTools 饱和度覆盖与强制 SELinux，支持一键清理与快捷跳转设置。
+- **零重启实时调色与多场景预览**：支持 `5000–8500 K` 色温、红绿微调、独立 RGB、饱和度与画面对比度；右侧提供 **实景 / 游戏 / 24 色色卡 / 直通 `SDE VIG` 真 10-bit 725 nit HDR10 / 相册** 五大场景、按住 A/B 原屏对比与全屏预览。
+
+### English Summary
+
+Initial open-source release of **Odin3 Color Manager** (`v1.0.0`) for **AYN Odin 3 (`SM8750 CQ8725S` · `icna3520` 120 Hz AMOLED)**:
+
+- **Zero-Root, Script-Free QDCM V3 Manager**: Uses stock `PServerBinder` (with `su` fallback) to install the verified 7-mode CIE 2015 2° D65 profile (`SHA-256 5d1f53c8...`), import custom `.json` files, or atomically restore stock — OTA-safe.
+- **Seven Hardware 3D LUT Modes**: Zero-reboot 1+3+3 switching across **Natural** (Adaptive D65), **sRGB** (Global Clamp), **Vivid** (Native Wide Gamut), **Cinema** (DCI-P3 · Gamma 2.6), **Retro** (sRGB · BT.1886 Gamma 2.4), **Enhance** (Adaptive + OKLab `+20%`), and **HDR** (pre-blend per-layer `VIG` `1.8×` HDR10 lift + `+20%` with zero SDR UI lift).
+- **Color Interference Auditor**: Detects hidden AYN color wheels, Night Light, Extra Dim, accessibility filters, OdinTools saturation overrides, and Force SeLinux with one-tap cleanup.
+- **Live Hardware Tuning & 10-bit HDR10 Preview**: Zero-reboot white point (`5000–8500 K`), tint, RGB, saturation, and contrast alongside **Photo / Game / Chart / Direct `SDE VIG` 725 nit HDR10 / Album** previews, hold-to-compare A/B, and fullscreen mode.
