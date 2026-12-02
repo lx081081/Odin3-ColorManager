@@ -118,6 +118,7 @@
     <string name="btn_open_odin_settings">Odin Settings</string>
     <string name="btn_open_display_settings">Display Settings</string>
     <string name="btn_open_odintools">OdinTools</string>
+    <string name="btn_open_odinconsole">Odin Console</string>
 
     <string name="lbl_boot_toggle">Apply automatically on boot</string>
     <string name="desc_boot_toggle">Restore white point, RGB, saturation &amp; contrast after reboot</string>

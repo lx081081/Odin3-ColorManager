@@ -300,8 +300,19 @@ probe() {
     root_tool=none
     if command -v su >/dev/null 2>&1; then root_tool=su; fi
     ot_pkg=$(pm path de.langerhans.odintools 2>/dev/null | head -n 1)
+    oc_pkg=$(pm path com.panghu.Odinthor 2>/dev/null | head -n 1)
+    oc_sat=$(settings get secure odin_console_saturation_state 2>/dev/null)
+    if [ -z "$oc_sat" ] || [ "$oc_sat" = null ]; then
+        oc_sat=$(settings get secure rp_toolbox_saturation_state 2>/dev/null)
+    fi
+    oc_qdcm=0
+    if [ -e "$display_dir/odin3-display-state-v2" ]; then oc_qdcm=1; fi
     printf 'DATA_MD5=%s\nROOTTOOL=%s\n' "${sum%% *}" "$root_tool"
     printf 'ODINTOOLS_PKG=%s\n' "$ot_pkg"
+    printf 'ODINCONSOLE_PKG=%s\n' "$oc_pkg"
+    printf 'ODINCONSOLE_SAT=%s\n' "$oc_sat"
+    printf 'ODINCONSOLE_QDCM=%s\n' "$oc_qdcm"
+    printf 'BOOT_COUNT=%s\n' "$(settings get global boot_count 2>/dev/null)"
     printf 'CUST_COLORTEMP=%s\n' "$(settings get secure customer_display_color_temperature 2>/dev/null)"
     printf 'SPRD_COORD=%s\n' "$(settings get system sprd_display_color_temperature_point_coordinate 2>/dev/null)"
     printf 'NIGHT_DISPLAY=%s\n' "$(settings get secure night_display_activated 2>/dev/null)"
@@ -341,6 +352,9 @@ clean_interference() {
     printf '%s\n' "System color interference settings reset (custom color temp, night display, extra dim, daltonizer, inversion)."
     if pm path de.langerhans.odintools >/dev/null 2>&1; then
         printf '%s\n' "NOTE: OdinTools is installed. Ensure OdinTools -> Display -> Saturation is set to 1.0 so BootReceiver will not overwrite it on reboot."
+    fi
+    if pm path com.panghu.Odinthor >/dev/null 2>&1; then
+        printf '%s\n' "NOTE: Odin Console is installed. Avoid using its Color/Calibration module so it does not overwrite QDCM or SurfaceFlinger 1022 on reboot."
     fi
 }
 

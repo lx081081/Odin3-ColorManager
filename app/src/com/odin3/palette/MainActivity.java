@@ -338,7 +338,7 @@ public final class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Throwable ignored) {
-            return "1.0.0";
+            return "1.0.1";
         }
     }
 
@@ -2728,6 +2728,11 @@ public final class MainActivity extends Activity {
                             ? "\n• 已检测到奥丁工具箱（当前饱和度未冲突，请保持其显示饱和度 = 1.0）"
                             : "\n• OdinTools detected (currently clean; keep Display Saturation at 1.0)");
                 }
+                if (r.odinConsoleInstalled) {
+                    sb.append(zh
+                            ? "\n• 已检测到奥丁控制台（当前未冲突，请勿使用其「色彩调节 / 校准」模块）"
+                            : "\n• Odin Console detected (currently clean; avoid using its Color / Calibration module)");
+                }
             } else {
                 sb.append(zh ? "⚠️ 检测到以下色彩干扰项：\n\n" : "Detected color interference item(s):\n\n");
                 for (int i = 0; i < r.issues.size(); i++) {
@@ -2740,10 +2745,12 @@ public final class MainActivity extends Activity {
         }
 
         boolean hasOdinToolsIssue = false;
+        boolean hasOdinConsoleIssue = false;
         boolean hasSelinuxIssue = false;
         if (r != null) {
             for (InterferenceAuditor.Issue it : r.issues) {
                 if (it.action == InterferenceAuditor.ActionType.ODINTOOLS) hasOdinToolsIssue = true;
+                if (it.action == InterferenceAuditor.ActionType.ODINCONSOLE) hasOdinConsoleIssue = true;
                 if (it.action == InterferenceAuditor.ActionType.SELINUX) hasSelinuxIssue = true;
             }
         }
@@ -2758,21 +2765,34 @@ public final class MainActivity extends Activity {
         } else if (r != null && r.backendReady && r.cleanableCount > 0) {
             b.setPositiveButton(R.string.btn_clean_interf, (d, w) -> onCleanInterferenceClicked());
             b.setNegativeButton(R.string.dlg_btn_close, null);
-            if (hasOdinToolsIssue && r.odinToolsInstalled) {
+            if (hasOdinConsoleIssue && r.odinConsoleInstalled) {
+                b.setNeutralButton(R.string.btn_open_odinconsole, (d, w) -> openOdinConsole());
+            } else if (hasOdinToolsIssue && r.odinToolsInstalled) {
                 b.setNeutralButton(R.string.btn_open_odintools, (d, w) -> openOdinTools());
             } else {
                 b.setNeutralButton(R.string.btn_open_display_settings, (d, w) -> openDisplaySettings());
             }
+        } else if (r != null && hasOdinConsoleIssue && r.odinConsoleInstalled) {
+            b.setPositiveButton(R.string.btn_open_odinconsole, (d, w) -> openOdinConsole());
+            b.setNeutralButton(R.string.btn_open_display_settings, (d, w) -> openDisplaySettings());
+            b.setNegativeButton(R.string.dlg_btn_close, null);
         } else if (r != null && hasOdinToolsIssue && r.odinToolsInstalled) {
             b.setPositiveButton(R.string.btn_open_odintools, (d, w) -> openOdinTools());
-            b.setNeutralButton(R.string.btn_open_display_settings, (d, w) -> openDisplaySettings());
+            if (r.odinConsoleInstalled) {
+                b.setNeutralButton(R.string.btn_open_odinconsole, (d, w) -> openOdinConsole());
+            } else {
+                b.setNeutralButton(R.string.btn_open_display_settings, (d, w) -> openDisplaySettings());
+            }
             b.setNegativeButton(R.string.dlg_btn_close, null);
         } else if (r != null && hasSelinuxIssue) {
             b.setPositiveButton(R.string.btn_open_odin_settings, (d, w) -> openOdinSettings());
             b.setNegativeButton(R.string.dlg_btn_close, null);
         } else {
             b.setPositiveButton(R.string.dlg_btn_close, null);
-            if (r != null && r.odinToolsInstalled) {
+            if (r != null && r.odinConsoleInstalled) {
+                b.setNeutralButton(R.string.btn_open_odinconsole, (d, w) -> openOdinConsole());
+                b.setNegativeButton(R.string.btn_open_display_settings, (d, w) -> openDisplaySettings());
+            } else if (r != null && r.odinToolsInstalled) {
                 b.setNeutralButton(R.string.btn_open_odintools, (d, w) -> openOdinTools());
                 b.setNegativeButton(R.string.btn_open_display_settings, (d, w) -> openDisplaySettings());
             } else {
@@ -2809,6 +2829,17 @@ public final class MainActivity extends Activity {
             }
         } catch (Throwable ignored) {}
         Toast.makeText(this, "OdinTools not found", Toast.LENGTH_SHORT).show();
+    }
+
+    private void openOdinConsole() {
+        try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage("com.panghu.Odinthor");
+            if (launch != null) {
+                startActivity(launch);
+                return;
+            }
+        } catch (Throwable ignored) {}
+        Toast.makeText(this, "Odin Console not found", Toast.LENGTH_SHORT).show();
     }
 
     private void openDisplaySettings() {

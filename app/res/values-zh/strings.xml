@@ -118,6 +118,7 @@
     <string name="btn_open_odin_settings">打开 Odin 设置</string>
     <string name="btn_open_display_settings">显示设置</string>
     <string name="btn_open_odintools">奥丁工具箱</string>
+    <string name="btn_open_odinconsole">奥丁控制台</string>
 
     <string name="lbl_boot_toggle">开机自动应用</string>
     <string name="desc_boot_toggle">重启后自动恢复当前白点、RGB、饱和度与对比度</string>

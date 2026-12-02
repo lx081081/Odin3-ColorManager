@@ -4,20 +4,20 @@
 
 专为 **AYN Odin 3（SM8750 `CQ8725S` · `icna3520` 120 Hz AMOLED）** 打造的免 Root、免脚本掌机端硬件校色与实时色彩管理工作台。直连系统内置 `PServerBinder`，在一屏零滚动的三栏横屏界面中集成 **7 档 QDCM 硬件校色**、**系统色彩干扰自检**、**零重启实时调色** 与 **SDR / 真 10-bit HDR10 预览**。
 
-当前版本 **1.0.0** · 无联网权限 · 零第三方依赖 · `GPL-3.0-only` · [English](README_EN.md) · [更新记录](CHANGELOG.md) · [项目主页](https://github.com/lx081081/Odin3-ColorManager) · [许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)
+当前版本 **1.0.1** · 无联网权限 · 零第三方依赖 · `GPL-3.0-only` · [English](README_EN.md) · [更新记录](CHANGELOG.md) · [项目主页](https://github.com/lx081081/Odin3-ColorManager) · [许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)
 
 ![基础调整与自然风光预览](assets/docs/screenshot_landscape.png)
 
 > [!IMPORTANT]
 > - **专机专用**：硬件校色档仅限配备 `icna3520` 内屏的 **AYN Odin 3**（写入前自动核验机型、芯片与面板）。
 > - **免 Root 开箱即用**：复用系统默认开启的 `PServerBinder`；若曾打开 **「Odin 设置 → 强制 SELinux」** 请先关闭（已 Root 机型自动回退 `su`）。
-> - **奥丁工具箱兼容**：请确保 **OdinTools → 显示饱和度** 设为 `1.0` 并保存；如有冲突，应用内自检会自动告警并提供直达入口。
+> - **同类工具兼容**：请将 **OdinTools → 显示饱和度** 设为 `1.0`，若安装了 **奥丁控制台** 请勿使用其「色彩调节 / 校准」模块；如有冲突，应用内自检会自动识别并提示直达入口。
 
 ## 快速上手
 
 ![奥丁3色彩管家快速上手四步实机图解](assets/docs/guide_quickstart_zh.png)
 
-1. 前往 [Releases](https://github.com/lx081081/Odin3-ColorManager/releases) 下载安装 `Odin3-ColorManager-v1.0.0.apk`（约 1.06 MB），打开确认顶部绿灯 **`PServer · 硬件通道就绪`**。
+1. 前往 [Releases](https://github.com/lx081081/Odin3-ColorManager/releases) 下载安装 `Odin3-ColorManager-v1.0.1.apk`（约 1.06 MB），打开确认顶部绿灯 **`PServer · 硬件通道就绪`**。
 2. **安装硬件校色档（仅需一次）**：进 **「硬件校色」** → 点 **「安装内置 7 档 D65」**（或导入自定义 `.json`）→ 点 **「立即重启」** 激活（随时可一键还原原厂）。
 3. **核对系统自检**：进 **「系统体检」** 确认绿灯 **`自检通过`**，发现干扰可一键清理；如需重启后恢复实时微调，可按需开启 **「开机自动应用」**（默认关闭；QDCM 硬件档永久生效）。
 4. **切模式与实时调色**：在 **「基础调整 / 色彩调整」** 瞬切七档硬件模式或拖动滑块，右侧 5 大场景实时预览（按住 **「对比」** 看原屏、点图全屏、双击滑块回正）。
@@ -69,7 +69,7 @@
 无需 Gradle 或 Android Studio，仅需 **JDK 17+**、**Python 3.9+** 与 **Android SDK**（`platforms;android-35`、`build-tools;35.0.0`）：
 
 ```bash
-python scripts/build_apk.py             # 运行 JVM 单测并编译签名 release/Odin3-ColorManager-v1.0.0.apk
+python scripts/build_apk.py             # 运行 JVM 单测并编译签名 release/Odin3-ColorManager-v1.0.1.apk
 python scripts/build_apk.py --test-only # 仅运行纯 JVM 单元测试（数学、干扰审计、240B 上限与 QDCM 校验）
 ```
 
@@ -81,7 +81,7 @@ python scripts/build_apk.py --test-only # 仅运行纯 JVM 单元测试（数学
 ├── app/
 │   ├── AndroidManifest.xml         # 清单与 Direct Boot 声明
 │   ├── assets/                     # 内置 7 档 D65 QDCM（gzip）与设备端校验引擎脚本
-│   ├── res/                        # 图标、参考预览图与 140 项中英双语资源
+│   ├── res/                        # 图标、参考预览图与 141 项中英双语资源
 │   └── src/com/odin3/palette/      # 原生 Java 源码（零第三方依赖）
 ├── assets/docs/                    # 奥丁3 实机界面与快速上手图解
 ├── scripts/                        # 零 Gradle 打包签名脚本、版本号与 Release Notes 提取

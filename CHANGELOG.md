@@ -1,5 +1,23 @@
 # 奥丁3色彩管家（Odin3 Color Manager）更新记录
 
+## v1.0.1
+
+### 简体中文（同类工具共存与自检增强）
+
+- **精准识别「奥丁控制台」冲突**：探针与自检新增识别 `com.panghu.Odinthor`（奥丁控制台），支持区分其 `SurfaceFlinger 1022` 饱和度覆盖（按 `boot_count` 精准归因并显示百分比）以及底层 QDCM 接管（`odin3-display-state-v2`），自检报告提供直达 **「奥丁控制台」** 按钮与干净共存提示。
+- **消除默认中性色温误报**：将 `0x00FFFFFF`（`16777215`，奥丁控制台默认 `50/50` 开机刷新下发的无 Alpha 中性白）纳入中性白名单，同时保留对任何非中性 RGB 色温的拦截检测，与奥丁控制台共存时自检保持绿灯「自检通过」。
+- **开机自启防抢写加固**：开启「开机自动应用」时，二次稳态下发延迟调整为 `4.0s`，规避与 OdinTools / 奥丁控制台在 `BOOT_COMPLETED` 阶段的抢写竞争。
+- **补齐回归测试与双语文档**：新增 5 组针对中性白名单、饱和度精准归因与外部 QDCM 接管的 JVM 回归测试，并同步更新中英 README 共存指引。
+
+### English Summary
+
+Compatibility & interference auditor update (**`v1.0.1`**) for coexisting cleanly with third-party Odin 3 tools:
+
+- **Odin Console (`com.panghu.Odinthor`) Audit Support**: Detects installed Odin Console, pinpoints active `SurfaceFlinger 1022` saturation overrides (with exact percent via `boot_count`-matched `odin_console_saturation_state`), flags foreign QDCM takeovers (`odin3-display-state-v2`), and adds a direct **Odin Console** shortcut inside the audit report dialog.
+- **Zero False Positives on Neutral `0x00FFFFFF`**: Whitelists `16777215` (`0x00FFFFFF`, neutral white written by Odin Console's default `50/50` boot refresh) while still catching any non-neutral RGB tint/temp values.
+- **Boot-Race Mitigation**: Extends `BootReceiver`'s settled second re-apply delay to `4.0s` (within Android's `goAsync()` budget) so opted-in live tuning settles cleanly after OdinTools and Odin Console finish boot initialization.
+- **Regression Coverage & Docs**: Added 5 JVM regression tests covering neutral/warm RGB color temps, Odin Console coexistence, saturation attribution, and foreign QDCM detection, and updated bilingual READMEs.
+
 ## v1.0.0
 
 ### 简体中文（AYN Odin 3 首发版本）

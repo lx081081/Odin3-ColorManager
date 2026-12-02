@@ -25,6 +25,7 @@ public final class InterferenceAuditor {
     public enum ActionType {
         SYSTEM_CLEAN,
         ODINTOOLS,
+        ODINCONSOLE,
         SELINUX
     }
 
@@ -71,6 +72,9 @@ public final class InterferenceAuditor {
         public final String selinuxMode;
         public final boolean selinuxEnforceSetting;
         public final boolean odinToolsInstalled;
+        public final boolean odinConsoleInstalled;
+        public final boolean odinConsoleQdcmPresent;
+        public final int odinConsoleSatPct;
         public final String matrixDiagSummary;
         public final List<Issue> issues;
         public final int cleanableCount;
@@ -81,7 +85,9 @@ public final class InterferenceAuditor {
                 boolean calibActive, boolean extendedModesActive, boolean hdrBrightModesActive,
                 boolean calibFilePresent, String dataMd5, String activation,
                 int displayColorMode, String selinuxMode, boolean selinuxEnforceSetting,
-                boolean odinToolsInstalled, String matrixDiagSummary, List<Issue> issues) {
+                boolean odinToolsInstalled, boolean odinConsoleInstalled,
+                boolean odinConsoleQdcmPresent, int odinConsoleSatPct,
+                String matrixDiagSummary, List<Issue> issues) {
             this.backendReady = backendReady;
             this.selinuxBlocked = selinuxBlocked;
             this.backendLabel = backendLabel;
@@ -103,6 +109,9 @@ public final class InterferenceAuditor {
             this.selinuxMode = selinuxMode;
             this.selinuxEnforceSetting = selinuxEnforceSetting;
             this.odinToolsInstalled = odinToolsInstalled;
+            this.odinConsoleInstalled = odinConsoleInstalled;
+            this.odinConsoleQdcmPresent = odinConsoleQdcmPresent;
+            this.odinConsoleSatPct = odinConsoleSatPct;
             this.matrixDiagSummary = matrixDiagSummary;
             this.issues = Collections.unmodifiableList(issues);
             int c = 0;
@@ -163,6 +172,10 @@ public final class InterferenceAuditor {
         String selinuxMode = "Unknown";
         boolean selinuxEnforceSetting = false;
         boolean odinToolsInstalled = false;
+        boolean odinConsoleInstalled = false;
+        boolean odinConsoleQdcmPresent = false;
+        String odinConsoleSatState = "";
+        int bootCount = -1;
         String custColorTemp = "";
         String nightDisplay = "";
         String reduceBright = "";
@@ -212,6 +225,18 @@ public final class InterferenceAuditor {
                         case "ODINTOOLS_PKG":
                             odinToolsInstalled = !v.isEmpty() && !"null".equalsIgnoreCase(v);
                             break;
+                        case "ODINCONSOLE_PKG":
+                            odinConsoleInstalled = !v.isEmpty() && !"null".equalsIgnoreCase(v);
+                            break;
+                        case "ODINCONSOLE_SAT":
+                            odinConsoleSatState = v;
+                            break;
+                        case "ODINCONSOLE_QDCM":
+                            odinConsoleQdcmPresent = "1".equals(v);
+                            break;
+                        case "BOOT_COUNT":
+                            try { bootCount = Integer.parseInt(v); } catch (NumberFormatException ignored) {}
+                            break;
                         case "CUST_COLORTEMP": custColorTemp = v; break;
                         case "NIGHT_DISPLAY": nightDisplay = v; break;
                         case "REDUCE_BRIGHT": reduceBright = v; break;
@@ -251,20 +276,19 @@ public final class InterferenceAuditor {
         double[][] mat = parse4x4Matrix(matrixLine);
         String matDiag = formatMatrixDiag(mat);
 
+        int odinConsoleSatPct = parseActiveBootSatPct(odinConsoleSatState, bootCount);
+        boolean isBuiltinD65 = BUNDLED_D65_MD5.equalsIgnoreCase(dataMd5);
+
         List<Issue> issues = new ArrayList<>();
 
-        // 1. Hidden AYN custom color temperature wheel
-        if (!custColorTemp.isEmpty()
-                && !"null".equalsIgnoreCase(custColorTemp)
-                && !"0".equals(custColorTemp)
-                && !"-1".equals(custColorTemp)
-                && !"-16777216".equals(custColorTemp)) {
+        // 1. Hidden AYN custom color temperature wheel (0x00FFFFFF / 16777215 is neutral white from Odin Console)
+        if (!isNeutralCustColorTemp(custColorTemp)) {
             issues.add(new Issue(
                     "cust_colortemp", true, ActionType.SYSTEM_CLEAN,
                     "系统隐藏自定义色温已开启",
                     "Hidden AYN Color Temperature Active",
-                    "「设置 → 显示 → 颜色」底部色轮处于非中性状态（值=" + custColorTemp + "），点击「一键清理」即可重置。",
-                    "Custom color wheel in Display → Colors is non-neutral (value=" + custColorTemp + "). Tap Clean to reset."
+                    "「设置 → 显示 → 颜色」底部色轮（或奥丁控制台冷暖色调）处于非中性状态（值=" + custColorTemp + "），点击「一键清理」即可重置。",
+                    "Custom color wheel in Display → Colors (or Odin Console tint/temp) is non-neutral (value=" + custColorTemp + "). Tap Clean to reset."
             ));
         }
 
@@ -312,20 +336,45 @@ public final class InterferenceAuditor {
             ));
         }
 
-        // 6. OdinTools / external SurfaceFlinger saturation override detection
+        // 6. External SurfaceFlinger saturation override detection (Odin Console / OdinTools)
         if (mat != null) {
             double estSat = estimateSaturationFromMatrix(mat);
             double expectedBase = (sysMode == 1) ? 1.10 : 1.00;
             double expectedEff = Math.min(1.65, expectedBase * (expectedOwnSatPct / 100.0));
             boolean satUnexpected = Math.abs(estSat - expectedEff) > 0.045;
             if (satUnexpected) {
-                if (odinToolsInstalled) {
+                boolean ocConfirmed = odinConsoleSatPct > 0 && odinConsoleSatPct != 100;
+                if (ocConfirmed) {
+                    issues.add(new Issue(
+                            "odinconsole_sat", false, ActionType.ODINCONSOLE,
+                            String.format(Locale.US, "检测到奥丁控制台饱和度覆盖 (%d%% / 约 %.2f×)", odinConsoleSatPct, estSat),
+                            String.format(Locale.US, "Odin Console Saturation Override (%d%% / ~%.2fx)", odinConsoleSatPct, estSat),
+                            "打开「奥丁控制台 → 色彩调节」将饱和度恢复默认 100%（否则每次开机都会覆写底层 SurfaceFlinger 1022 矩阵）。",
+                            "Open Odin Console → Color Adjustment and reset Saturation to 100% (its BootReceiver re-applies SurfaceFlinger 1022 on every reboot)."
+                    ));
+                } else if (odinToolsInstalled && odinConsoleInstalled) {
+                    issues.add(new Issue(
+                            "odintools_sat", false, ActionType.ODINTOOLS,
+                            String.format(Locale.US, "检测到第三方工具饱和度覆盖 (约 %.2f×)", estSat),
+                            String.format(Locale.US, "External Saturation Override (~%.2fx)", estSat),
+                            "已同时检测到「奥丁工具箱」与「奥丁控制台」：请将奥丁工具箱显示饱和度设为 1.0 并保存，且确认奥丁控制台饱和度保持默认 100%。",
+                            "Both OdinTools and Odin Console are installed: set OdinTools Display Saturation to 1.0 and keep Odin Console Saturation at 100%."
+                    ));
+                } else if (odinToolsInstalled) {
                     issues.add(new Issue(
                             "odintools_sat", false, ActionType.ODINTOOLS,
                             String.format(Locale.US, "检测到奥丁工具箱饱和度覆盖 (约 %.2f×)", estSat),
                             String.format(Locale.US, "OdinTools Saturation Override (~%.2fx)", estSat),
                             "打开「奥丁工具箱（OdinTools）」滑到底部 → 显示饱和度 → 设为 1.0 并保存（否则每次开机都会覆盖底层矩阵）。",
                             "Open OdinTools → Display Saturation → set to 1.0 and Save (BootReceiver re-applies it on every reboot)."
+                    ));
+                } else if (odinConsoleInstalled) {
+                    issues.add(new Issue(
+                            "odinconsole_sat", false, ActionType.ODINCONSOLE,
+                            String.format(Locale.US, "检测到奥丁控制台饱和度覆盖 (约 %.2f×)", estSat),
+                            String.format(Locale.US, "Odin Console Saturation Override (~%.2fx)", estSat),
+                            "打开「奥丁控制台 → 色彩调节」将饱和度恢复默认 100%（否则每次开机都会覆写底层矩阵）。",
+                            "Open Odin Console → Color Adjustment and reset Saturation to 100% so it stops overwriting the display matrix on boot."
                     ));
                 } else if (!ownMatrixActive) {
                     issues.add(new Issue(
@@ -339,7 +388,18 @@ public final class InterferenceAuditor {
             }
         }
 
-        // 7. SELinux Enforcing notice
+        // 7. Odin Console foreign QDCM takeover detection (/data/vendor/display/odin3-display-state-v2)
+        if (odinConsoleQdcmPresent && !isBuiltinD65) {
+            issues.add(new Issue(
+                    "odinconsole_qdcm", false, ActionType.ODINCONSOLE,
+                    "检测到奥丁控制台已接管底层 QDCM 校色档",
+                    "Odin Console QDCM Calibration Active",
+                    "奥丁控制台已改写底层 icna3520 QDCM 校色档（发现 odin3-display-state-v2）；建议先在奥丁控制台恢复原始校准并重启，再于「硬件校色」重新安装内置 7 档 D65。",
+                    "Odin Console has modified the icna3520 QDCM profile (odin3-display-state-v2 detected). Restore stock in Odin Console and reboot before reinstalling our 7-mode D65 profile."
+            ));
+        }
+
+        // 8. SELinux Enforcing notice
         if (selinuxEnforceSetting || "Enforcing".equalsIgnoreCase(selinuxMode)) {
             issues.add(new Issue(
                     "selinux_enforcing", false, ActionType.SELINUX,
@@ -355,8 +415,48 @@ public final class InterferenceAuditor {
                 model, device, soc, panel, panelState, hardwareOk,
                 calibActive, extendedModesActive, hdrBrightModesActive, calibFilePresent, dataMd5, activation,
                 sysMode, selinuxMode, selinuxEnforceSetting,
-                odinToolsInstalled, matDiag, issues
+                odinToolsInstalled, odinConsoleInstalled, odinConsoleQdcmPresent, odinConsoleSatPct,
+                matDiag, issues
         );
+    }
+
+    /**
+     * Returns true if customer_display_color_temperature is unset or neutral white.
+     * Accepts unset/null/0/-1/-16777216 as well as 16777215 (0x00FFFFFF, RGB white without alpha
+     * written by Odin Console's default 50/50 BootReceiver refresh).
+     */
+    public static boolean isNeutralCustColorTemp(String raw) {
+        if (raw == null) return true;
+        String s = raw.trim();
+        if (s.isEmpty() || "null".equalsIgnoreCase(s)) return true;
+        try {
+            int val = Integer.parseInt(s);
+            int rgb = val & 0x00FFFFFF;
+            return rgb == 0 || rgb == 0x00FFFFFF;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Parses Odin Console's "boot_count:percent" secure setting (e.g. "12:125").
+     * Returns the saturation percent only when boot_count matches current boot (or bootCount < 0).
+     */
+    static int parseActiveBootSatPct(String state, int currentBootCount) {
+        if (state == null) return -1;
+        String s = state.trim();
+        if (s.isEmpty() || "null".equalsIgnoreCase(s)) return -1;
+        String[] parts = s.split(":", 2);
+        if (parts.length != 2) return -1;
+        try {
+            int stateBoot = Integer.parseInt(parts[0].trim());
+            int pct = Integer.parseInt(parts[1].trim());
+            if (pct <= 0) return -1;
+            if (currentBootCount >= 0 && stateBoot != currentBootCount) return -1;
+            return pct;
+        } catch (NumberFormatException ignored) {
+            return -1;
+        }
     }
 
     public static double[][] parse4x4Matrix(String raw) {

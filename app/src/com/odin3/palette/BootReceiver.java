@@ -67,9 +67,9 @@ public final class BootReceiver extends BroadcastReceiver {
                 PServerExecutor.ExecResult first = SurfaceFlingerEngine.applySync(cfg);
                 Log.i(TAG, "Boot apply #1 (" + action + "): ok=" + first.ok);
 
-                // Re-apply once more after ColorDisplayService & OdinTools finish late boot init
-                // (stays well inside Android's 10s BroadcastReceiver.goAsync() budget)
-                Thread.sleep(2500);
+                // Re-apply once more after ColorDisplayService, OdinTools, and Odin Console finish
+                // late boot init (stays safely inside Android's 10s BroadcastReceiver.goAsync() budget)
+                Thread.sleep(4000);
                 PServerExecutor.ExecResult second = SurfaceFlingerEngine.applySync(cfg);
                 Log.i(TAG, "Boot apply #2 (" + action + "): ok=" + second.ok);
             } catch (Throwable t) {

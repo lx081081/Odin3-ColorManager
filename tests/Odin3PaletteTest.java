@@ -186,11 +186,61 @@ public final class Odin3PaletteTest {
                 true, false, "PServer", 100, false);
         check(custom.calibFilePresent && !custom.isBuiltinD65, "Custom MD5 must not match builtin D65");
 
-        // Uninitialized 0 for hidden custom color temp must remain neutral
+        // Uninitialized 0 and Odin Console 0x00FFFFFF (16777215) neutral white must remain clean
         InterferenceAuditor.AuditReport zeroCt = InterferenceAuditor.parseProbe(
                 cleanProbe.replace("CUST_COLORTEMP=-1", "CUST_COLORTEMP=0"),
                 true, false, "PServer", 100, false);
         check(zeroCt.issues.isEmpty(), "CUST_COLORTEMP=0 must be treated as neutral");
+
+        InterferenceAuditor.AuditReport rgbWhiteCt = InterferenceAuditor.parseProbe(
+                cleanProbe.replace("CUST_COLORTEMP=-1", "CUST_COLORTEMP=16777215"),
+                true, false, "PServer", 100, false);
+        check(rgbWhiteCt.issues.isEmpty(), "CUST_COLORTEMP=16777215 (0x00FFFFFF from Odin Console) must be neutral");
+
+        // Warm non-neutral RGB without alpha (0x00FFD0A0 = 16765088 from Odin Console) MUST be caught
+        InterferenceAuditor.AuditReport warmRgbCt = InterferenceAuditor.parseProbe(
+                cleanProbe.replace("CUST_COLORTEMP=-1", "CUST_COLORTEMP=16765088"),
+                true, false, "PServer", 100, false);
+        check(warmRgbCt.issues.size() == 1 && "cust_colortemp".equals(warmRgbCt.issues.get(0).key),
+                "Non-neutral RGB 0x00FFD0A0 must be caught as cust_colortemp");
+
+        // Odin Console installed cleanly alongside OdinTools: 0 issues
+        String ocCleanProbe = cleanProbe.replace(
+                "ODINTOOLS_PKG=package:/data/app/de.langerhans.odintools/base.apk\n",
+                "ODINTOOLS_PKG=package:/data/app/de.langerhans.odintools/base.apk\n"
+                        + "ODINCONSOLE_PKG=package:/data/app/com.panghu.Odinthor/base.apk\n"
+                        + "ODINCONSOLE_SAT=12:100\n"
+                        + "ODINCONSOLE_QDCM=0\n"
+                        + "BOOT_COUNT=12\n");
+        InterferenceAuditor.AuditReport ocClean = InterferenceAuditor.parseProbe(
+                ocCleanProbe, true, false, "PServer", 100, false);
+        check(ocClean.odinConsoleInstalled && !ocClean.odinConsoleQdcmPresent && ocClean.issues.isEmpty(),
+                "Clean Odin Console coexistence must produce 0 issues");
+
+        // Odin Console saturation override (boot_count matches 12:130) must pinpoint odinconsole_sat even when OdinTools is also installed
+        String ocSatProbe = ocCleanProbe
+                .replace("ODINCONSOLE_SAT=12:100", "ODINCONSOLE_SAT=12:130")
+                .replace(
+                        "[[1.000,0.000,0.000,0.000],[0.000,1.000,0.000,0.000],[0.000,0.000,1.000,0.000],[0.000,0.000,0.000,1.000]]",
+                        "[[1.2362,-0.2146,-0.0217,0.000],[-0.0606,1.0312,-0.0206,0.000],[-0.0561,-0.1888,1.1249,0.000],[0.000,0.000,0.000,1.000]]");
+        InterferenceAuditor.AuditReport ocSat = InterferenceAuditor.parseProbe(
+                ocSatProbe, true, false, "PServer", 100, true);
+        check(ocSat.issues.size() == 1
+                && "odinconsole_sat".equals(ocSat.issues.get(0).key)
+                && ocSat.issues.get(0).action == InterferenceAuditor.ActionType.ODINCONSOLE
+                && ocSat.odinConsoleSatPct == 130,
+                "Active Odin Console saturation override must pinpoint odinconsole_sat");
+
+        // Odin Console foreign QDCM takeover (odin3-display-state-v2 present & MD5 changed) must be flagged
+        String ocQdcmProbe = ocCleanProbe
+                .replace("ODINCONSOLE_QDCM=0", "ODINCONSOLE_QDCM=1")
+                .replace(EXPECTED_MD5, "deadbeefdeadbeefdeadbeefdeadbeef");
+        InterferenceAuditor.AuditReport ocQdcm = InterferenceAuditor.parseProbe(
+                ocQdcmProbe, true, false, "PServer", 100, false);
+        check(ocQdcm.odinConsoleQdcmPresent
+                && ocQdcm.issues.size() == 1
+                && "odinconsole_qdcm".equals(ocQdcm.issues.get(0).key),
+                "Foreign Odin Console QDCM takeover must be flagged");
 
         // First-time install before reboot: file present, but SurfaceFlinger still lacks ColorMode::SRGB
         String pendingStockProbe = cleanProbe
