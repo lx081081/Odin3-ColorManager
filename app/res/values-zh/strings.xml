@@ -34,7 +34,7 @@
     <string name="lbl_green">绿 G</string>
     <string name="lbl_blue">蓝 B</string>
     <string name="lbl_sat">全局饱和度</string>
-    <string name="lbl_contrast">画面对比度</string>
+    <string name="lbl_gamma">画面 Gamma（16-bit 硬件曲线）</string>
 
     <string name="lbl_hw_mode">Odin 3 硬件色彩模式（7 档 3D LUT）</string>
     <string name="mode_0">自然</string>
@@ -121,7 +121,7 @@
     <string name="btn_open_odinconsole">奥丁控制台</string>
 
     <string name="lbl_boot_toggle">开机自动应用</string>
-    <string name="desc_boot_toggle">重启后自动恢复当前白点、RGB、饱和度与对比度</string>
+    <string name="desc_boot_toggle">重启后自动恢复当前白点、RGB、饱和度与 Gamma</string>
     <string name="lbl_battery">后台电池优化</string>
     <string name="battery_ignored">已不受限制</string>
     <string name="battery_restricted">点击放行</string>
@@ -144,7 +144,7 @@
     <string name="preview_fullscreen_hint">点击全屏</string>
     <string name="preview_change_img">更换图片</string>
     <string name="preview_pick_prompt">点击从相册选择参考图片\n（支持 SDR / Ultra HDR / 10-bit 照片与游戏截图）</string>
-    <string name="preview_summary_fmt">%1$dK · 饱和度%2$d%% · 对比度%3$d%% · %4$s</string>
+    <string name="preview_summary_fmt">%1$dK · 饱和度%2$d%% · γ%3$s · %4$s</string>
     <string name="preview_summary_off_fmt">已禁用 · %1$s</string>
     <string name="preview_summary_off">已禁用 · 原生输出</string>
     <string name="preview_pick_failed">无法读取所选图片</string>

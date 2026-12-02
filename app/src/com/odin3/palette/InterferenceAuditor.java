@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * Pure-Java parser & interference auditor for AYN Odin 3 probe output.
  * Detects hidden AYN color temperature wheel, Android display filters, Force SeLinux,
  * and OdinTools SurfaceFlinger 1022 saturation overrides while cleanly distinguishing
- * Mode 1's native 1.1x boost, contrast affine scaling, and Odin3 Color Manager's own tuning.
+ * Mode 1's native 1.1x boost, diagonal RGB scaling, and Odin3 Color Manager's own tuning.
  */
 public final class InterferenceAuditor {
 

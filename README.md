@@ -4,7 +4,7 @@
 
 专为 **AYN Odin 3（SM8750 `CQ8725S` · `icna3520` 120 Hz AMOLED）** 打造的免 Root、免脚本掌机端硬件校色与实时色彩管理工作台。直连系统内置 `PServerBinder`，在一屏零滚动的三栏横屏界面中集成 **7 档 QDCM 硬件校色**、**系统色彩干扰自检**、**零重启实时调色** 与 **SDR / 真 10-bit HDR10 预览**。
 
-当前版本 **1.0.1** · 无联网权限 · 零第三方依赖 · `GPL-3.0-only` · [English](README_EN.md) · [更新记录](CHANGELOG.md) · [项目主页](https://github.com/lx081081/Odin3-ColorManager) · [许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)
+当前版本 **1.1.0** · 无联网权限 · 零第三方依赖 · `GPL-3.0-only` · [English](README_EN.md) · [更新记录](CHANGELOG.md) · [项目主页](https://github.com/lx081081/Odin3-ColorManager) · [许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)
 
 ![基础调整与自然风光预览](assets/docs/screenshot_landscape.png)
 
@@ -17,7 +17,7 @@
 
 ![奥丁3色彩管家快速上手四步实机图解](assets/docs/guide_quickstart_zh.png)
 
-1. 前往 [Releases](https://github.com/lx081081/Odin3-ColorManager/releases) 下载安装 `Odin3-ColorManager-v1.0.1.apk`（约 1.06 MB），打开确认顶部绿灯 **`PServer · 硬件通道就绪`**。
+1. 前往 [Releases](https://github.com/lx081081/Odin3-ColorManager/releases) 下载安装 `Odin3-ColorManager-v1.1.0.apk`（约 1.07 MB），打开确认顶部绿灯 **`PServer · 硬件通道就绪`**。
 2. **安装硬件校色档（仅需一次）**：进 **「硬件校色」** → 点 **「安装内置 7 档 D65」**（或导入自定义 `.json`）→ 点 **「立即重启」** 激活（随时可一键还原原厂）。
 3. **核对系统自检**：进 **「系统体检」** 确认绿灯 **`自检通过`**，发现干扰可一键清理；如需重启后恢复实时微调，可按需开启 **「开机自动应用」**（默认关闭；QDCM 硬件档永久生效）。
 4. **切模式与实时调色**：在 **「基础调整 / 色彩调整」** 瞬切七档硬件模式或拖动滑块，右侧 5 大场景实时预览（按住 **「对比」** 看原屏、点图全屏、双击滑块回正）。
@@ -40,7 +40,7 @@
 
 - **免脚本 QDCM 硬件校色**：内置闭环实测 7 档 D65 档案（SHA-256 `5d1f53c8...` / 22 组硬件模式 / 7 套 17³ 3D LUT / 三套 16-bit HPM IGC），支持一键写入（兼容从 `Odin3-ColorCalib` 3 档平滑升级）、SAF 导入自定义 `.json` 与原子回滚，不改系统分区、OTA 无损。
 - **奥丁3 内部色彩干扰自检**：自动分解 SurfaceFlinger 4×4 矩阵并排查隐藏色温色轮、护眼、极暗、无障碍滤镜、OdinTools 覆盖与强制 SELinux，支持一键清理与快捷跳转系统设置。
-- **零重启实时硬件调色**：CIE 2015 2° 色温（`5000–8500 K` + 4 档预设）、红绿微调（`-10..+10`）、独立 RGB 增益（`50%–100%`）、全局饱和度（`0%–150%`）与中性灰锚定 **画面对比度**（`70%–130%`，保持高通 DPU `DEVICE` 硬件合成）。
+- **零重启实时硬件调色（含 16-bit 硬件 Gamma）**：CIE 2015 2° 色温（`5000–8500 K` + 4 档预设）、红绿微调（`-10..+10`）、独立 RGB 增益（`50%–100%`）、全局饱和度（`0%–150%`），以及直通 SM8750 DPU 的 **385 点 16-bit HPM 硬件 Gamma 曲线**（`1.80–2.80`，自动联动模式原生基准 `2.20 / 2.40 / 2.60`，锚定 `0.000 nit` 纯黑零死黑、零抬灰，全程保持 `DEVICE` 硬件合成）。
 - **多场景实时预览（含直通 `SDE VIG` 真 HDR10）**：内置 **实景 / 游戏 / 24 色色卡 / 真 10-bit `RGBA_1010102` 725 nit HDR10（1:1 预旋转直通硬件 VIG 管线，支持 1000 nit 夜景与 50–4000 nit 亮阶测试图切换）/ 相册导入**，支持浅/深色主题与手柄方向键焦点。
 
 ## 界面一览
@@ -62,15 +62,15 @@
 <summary>底层原理、本地编译与工程结构</summary>
 
 ### 工作原理
-- **硬件通道（[PServerExecutor.java](app/src/com/odin3/palette/PServerExecutor.java)）**：反射调用 `/system/bin/pservice`（`PServerBinder`），实时调色指令严控 `<= 206 B`（满足 240 B 上限，~3 ms 响应）；多行探测与校色引擎脚本安全落盘执行。
-- **色彩管线（[ColorMath.java](app/src/com/odin3/palette/ColorMath.java) · [SurfaceFlingerEngine.java](app/src/com/odin3/palette/SurfaceFlingerEngine.java)）**：非线性 Gamma、3D LUT 与 HDR10 PQ 由底层 QDCM 永久承担；SurfaceFlinger `1015 / 1022` 负责零重启白点、RGB、饱和度与对比度微调，`display_color_mode` 瞬切 7 档硬件模式。
+- **硬件通道（[PServerExecutor.java](app/src/com/odin3/palette/PServerExecutor.java)）**：反射调用 `/system/bin/pservice`（`PServerBinder`），实时调色指令严控 `<= 188 B`（满足 240 B 上限，~3 ms 响应）；多行探测、校色引擎与 385 点 Gamma 曲线脚本安全落盘至 Direct-Boot 存储执行。
+- **色彩管线（[ColorMath.java](app/src/com/odin3/palette/ColorMath.java) · [SurfaceFlingerEngine.java](app/src/com/odin3/palette/SurfaceFlingerEngine.java)）**：7 套 17³ 3D LUT、面板 `1280 点 GC` 与 HDR10 PQ 由底层 QDCM 永久承担；SurfaceFlinger `1015 / 1022` 负责零偏移对角白点、RGB 与饱和度微调；高通 `display.qservice`（`QDCM_SVC_CMDS`）负责实时 385 点 16-bit HPM `PostBlendIGC` Gamma 曲线（`~12 ms`）；`display_color_mode` 瞬切 7 档硬件模式。
 
 ### 本地编译与测试
 无需 Gradle 或 Android Studio，仅需 **JDK 17+**、**Python 3.9+** 与 **Android SDK**（`platforms;android-35`、`build-tools;35.0.0`）：
 
 ```bash
-python scripts/build_apk.py             # 运行 JVM 单测并编译签名 release/Odin3-ColorManager-v1.0.1.apk
-python scripts/build_apk.py --test-only # 仅运行纯 JVM 单元测试（数学、干扰审计、240B 上限与 QDCM 校验）
+python scripts/build_apk.py             # 运行 JVM 单测并编译签名 release/Odin3-ColorManager-v1.1.0.apk
+python scripts/build_apk.py --test-only # 仅运行纯 JVM 单元测试（数学、HPM Gamma、干扰审计、240B 上限与 QDCM 校验）
 ```
 
 > CI 正式签名可通过环境变量 `KEYSTORE_PATH`、`KEY_ALIAS`、`KEYSTORE_PASS`、`KEY_PASS` 注入。

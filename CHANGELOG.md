@@ -1,5 +1,23 @@
 # 奥丁3色彩管家（Odin3 Color Manager）更新记录
 
+## v1.1.0
+
+### 简体中文（16-bit 硬件 Gamma 曲线取代线性对比度）
+
+- **移除线性对比度，彻底根治暗部消失**：移除原先经 `SurfaceFlinger 1015` 线性仿射偏移实现的「画面对比度」滑块（线性光下负偏移会硬切 OLED 暗部阶调、正偏移会抬灰纯黑），`1015` 回归纯对角线白点 / RGB 增益，零黑位偏移。
+- **新增零重启 16-bit 硬件 Gamma 曲线（`1.80–2.80`）**：直通高通 SM8750 `display.qservice`（`QDCM_SVC_CMDS`）实时下发 **385 点 16-bit HPM `PostBlendIGC`** 非线性硬件曲线（`~12 ms` 生效、保持 `DEVICE` 硬件合成与 `3D LUT / PostBlendGC` 校准）。严格锚定 `0 → 0.000 nit` 纯黑与 `1 → 65535` 峰值白，拉高加深暗部反差**零死黑**，拉低提亮暗部游戏细节**零抬灰**。
+- **真实绝对 Gamma 随模式自动联动**：**自然 / sRGB / 鲜艳 / 增强 / HDR** 默认基准 **`2.20`**，**复古**默认 **`2.40`**，**影院**默认 **`2.60`**；切换模式时默认刻度线、双击还原、重置与 A/B 对比均自动对齐当前模式原生基准，在「影院 2.60」里往左拉到 `2.40` 真正按 `x^2.40` 提亮而非反向叠加。
+- **支持 Direct-Boot 开机自动恢复与完整单测**：`BootReceiver` 同步支持重启后自动恢复 385 点硬件 Gamma；补齐 HPM 曲线精度、单调性、模式锚点与 `DisplayAPI` 报文格式 JVM 回归测试，同步刷新实机截图与双语文档。
+
+### English Summary
+
+Major display pipeline upgrade (**`v1.1.0`**) replacing linear affine contrast with true real-time 16-bit hardware Gamma:
+
+- **Removed Linear Contrast (Fixed Shadow Crush)**: Removed the `SurfaceFlinger 1015` affine contrast slider (whose linear-light offset crushed OLED dark details above 100% and lifted true black below 100%); `1015` now emits pure diagonal white-point / RGB gains with zero black-level offset.
+- **Zero-Reboot 16-bit Hardware Gamma (`1.80–2.80`)**: Drives Qualcomm SM8750's live `display.qservice` (`QDCM_SVC_CMDS`) to push a **385-point 16-bit HPM `PostBlendIGC`** nonlinear LUT in `~12 ms` while keeping `DEVICE` composition, `17³ 3D LUT`, and `1280-pt PostBlendGC` panel calibration intact. Exact `0 → 0.000 nit` black and `1 → 65535` white anchors eliminate black crush, black lift, and highlight clipping.
+- **Mode-Linked Absolute Gamma Baseline**: Defaults automatically follow each mode's native curve (**`2.20`** for Natural / sRGB / Vivid / Enhance / HDR, **`2.40`** for Retro BT.1886, **`2.60`** for Cinema DCI-P3), syncing the slider notch, double-tap reset, top Reset, and hold-to-compare A/B; adjusting Cinema from `2.60` down to `2.40` applies exact `x^2.40` brightening.
+- **Direct-Boot Restore, Tests & Refreshed Docs**: `BootReceiver` restores the 385-point IGC Gamma LUT after reboot; added JVM tests for HPM LUT accuracy, monotonicity, mode baselines, and DisplayAPI packet encoding, plus refreshed clean-statusbar screenshots and bilingual docs.
+
 ## v1.0.1
 
 ### 简体中文（同类工具共存与自检增强）

@@ -34,7 +34,7 @@
     <string name="lbl_green">G</string>
     <string name="lbl_blue">B</string>
     <string name="lbl_sat">Global Saturation</string>
-    <string name="lbl_contrast">Contrast</string>
+    <string name="lbl_gamma">Display Gamma (16-bit LUT)</string>
 
     <string name="lbl_hw_mode">Odin 3 Hardware Modes (7× 3D LUT)</string>
     <string name="mode_0">Natural</string>
@@ -121,7 +121,7 @@
     <string name="btn_open_odinconsole">Odin Console</string>
 
     <string name="lbl_boot_toggle">Apply automatically on boot</string>
-    <string name="desc_boot_toggle">Restore white point, RGB, saturation &amp; contrast after reboot</string>
+    <string name="desc_boot_toggle">Restore white point, RGB, saturation &amp; Gamma after reboot</string>
     <string name="lbl_battery">Battery optimization</string>
     <string name="battery_ignored">Unrestricted</string>
     <string name="battery_restricted">Set Unrestricted</string>
@@ -144,7 +144,7 @@
     <string name="preview_fullscreen_hint">Fullscreen</string>
     <string name="preview_change_img">Change</string>
     <string name="preview_pick_prompt">Tap to pick a reference photo\n(SDR / Ultra HDR / 10-bit photos &amp; screenshots)</string>
-    <string name="preview_summary_fmt">%1$dK · Sat %2$d%% · Con %3$d%% · %4$s</string>
+    <string name="preview_summary_fmt">%1$dK · Sat %2$d%% · γ%3$s · %4$s</string>
     <string name="preview_summary_off_fmt">Bypass · %1$s</string>
     <string name="preview_summary_off">Bypass · Native Output</string>
     <string name="preview_pick_failed">Unable to load selected image</string>

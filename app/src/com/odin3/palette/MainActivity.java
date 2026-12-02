@@ -174,14 +174,14 @@ public final class MainActivity extends Activity {
     private final TextView[] modeChipTitle = new TextView[7];
     private final TextView[] modeChipDesc = new TextView[7];
 
-    // Tab 1: RGB, Saturation & Contrast
+    // Tab 1: RGB, Saturation & Hardware Gamma (PostBlendIGC 385-pt 16-bit HPM)
     private TextView rgbSummaryChip;
     private TextView rValText, gValText, bValText;
     private GradientSliderView rSlider, gSlider, bSlider;
     private TextView satValText;
     private GradientSliderView satSlider;
-    private TextView contrastValText;
-    private GradientSliderView contrastSlider;
+    private TextView gammaValText;
+    private GradientSliderView gammaSlider;
 
     // Tab 2: Hardware Calibration Profile Manager
     private TextView calibStatusPill;
@@ -219,6 +219,8 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        SurfaceFlingerEngine.initStorage(this);
+        SurfaceFlingerEngine.setCalibratedProfileHint(TunerPrefs.loadCalibratedHint(this));
         config = TunerPrefs.load(this);
         previewScene = TunerPrefs.loadPreviewScene(this);
         TunerPrefs.syncBootReceiver(this, config.bootAutoApply);
@@ -914,7 +916,9 @@ public final class MainActivity extends Activity {
             }
             activeHwMode = modeId;
             SurfaceFlingerEngine.setCurrentHwModeHint(modeId);
+            syncGammaSliderForMode();
             updateModeChipStyles();
+            updateComputedReadouts();
             updatePreviewSummary();
             SurfaceFlingerEngine.setHardwareColorModeAsync(modeId, config, (ok, detail) ->
                     runOnUiThread(() -> {
@@ -967,7 +971,7 @@ public final class MainActivity extends Activity {
     }
 
     // =========================================================================
-    // Tab 1: RGB Channel Gain, Global Saturation & Contrast
+    // Tab 1: RGB Channel Gain, Global Saturation & Hardware Gamma (PostBlendIGC)
     // =========================================================================
     private View buildRgbSatPage() {
         LinearLayout page = new LinearLayout(this);
@@ -1066,28 +1070,32 @@ public final class MainActivity extends Activity {
         });
         page.addView(satSlider, marginBottom(10));
 
-        contrastValText = new TextView(this);
-        contrastValText.setTextColor(c(R.color.text_primary));
-        contrastValText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        contrastValText.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        page.addView(buildSliderLabelRow(getString(R.string.lbl_contrast), null, contrastValText), marginBottom(2));
+        gammaValText = new TextView(this);
+        gammaValText.setTextColor(c(R.color.text_primary));
+        gammaValText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        gammaValText.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        page.addView(buildSliderLabelRow(getString(R.string.lbl_gamma), null, gammaValText), marginBottom(2));
 
-        contrastSlider = new GradientSliderView(this);
-        contrastSlider.setCompact(false);
-        contrastSlider.configure(70, 130, 1, 100, true);
-        contrastSlider.setColors(
-                new int[] { 0xFF334155, 0xFF94A3B8, 0xFFF8FAFC },
+        gammaSlider = new GradientSliderView(this);
+        gammaSlider.setCompact(false);
+        gammaSlider.configure(TunerPrefs.MIN_GAMMA, TunerPrefs.MAX_GAMMA, 1,
+                ColorMath.modeDefaultGammaX100(activeHwMode), true);
+        gammaSlider.setColors(
+                new int[] { 0xFFE2E8F0, 0xFF94A3B8, 0xFF1E293B },
                 c(R.color.accent), c(R.color.slider_thumb_fill),
                 c(R.color.slider_tick), c(R.color.slider_disabled), c(R.color.border_card));
-        contrastSlider.setOnChangeListener((val, fromUser, finished) -> {
+        gammaSlider.setOnChangeListener((val, fromUser, finished) -> {
             if (!fromUser || bindingUi) return;
-            config = config.withContrast(val);
+            int modeDef = ColorMath.modeDefaultGammaX100(activeHwMode);
+            int stored = (val == modeDef) ? TunerPrefs.DEFAULT_GAMMA : val;
+            config = config.withGamma(stored);
             if (finished) TunerPrefs.save(this, config);
-            contrastValText.setText(val + "%");
+            gammaValText.setText(ColorMath.formatGamma(val));
             updateComputedReadouts();
+            updatePreviewSummary();
             applyCurrent(finished);
         });
-        page.addView(contrastSlider);
+        page.addView(gammaSlider);
 
         return page;
     }
@@ -1580,7 +1588,7 @@ public final class MainActivity extends Activity {
     }
 
     private boolean canCompareNow() {
-        return backendReady && config != null && config.enabled && !config.isNeutral();
+        return backendReady && config != null && config.enabled && !config.isNeutral(activeHwMode);
     }
 
     private void setCompareBypass(boolean bypass) {
@@ -2104,11 +2112,27 @@ public final class MainActivity extends Activity {
     // State Binding & Hardware Sync
     // =========================================================================
     private void performResetAll() {
+        boolean hadGamma = config.isGammaOverride(activeHwMode);
         config = TunerPrefs.Config.defaults(config.bootAutoApply).withEnabled(config.enabled);
         TunerPrefs.save(this, config);
         bindStateToUi();
-        applyCurrent(true);
+        applyCurrent(true, hadGamma);
         Toast.makeText(this, R.string.toast_reset, Toast.LENGTH_SHORT).show();
+    }
+
+    private void syncGammaSliderForMode() {
+        if (gammaSlider == null || gammaValText == null || config == null) return;
+        int modeDef = ColorMath.modeDefaultGammaX100(activeHwMode);
+        int effGamma = config.effectiveGammaX100(activeHwMode);
+        boolean prevBinding = bindingUi;
+        bindingUi = true;
+        try {
+            gammaSlider.configure(TunerPrefs.MIN_GAMMA, TunerPrefs.MAX_GAMMA, 1, modeDef, true);
+            gammaSlider.setValue(effGamma);
+            gammaValText.setText(ColorMath.formatGamma(effGamma));
+        } finally {
+            bindingUi = prevBinding;
+        }
     }
 
     private void bindStateToUi() {
@@ -2124,7 +2148,7 @@ public final class MainActivity extends Activity {
             gSlider.setEnabled(config.enabled);
             bSlider.setEnabled(config.enabled);
             satSlider.setEnabled(config.enabled);
-            contrastSlider.setEnabled(config.enabled);
+            gammaSlider.setEnabled(config.enabled);
 
             cctSlider.setValue(config.cct);
             tintSlider.setValue(config.tint);
@@ -2133,8 +2157,7 @@ public final class MainActivity extends Activity {
             bSlider.setValue(config.bluePct);
             satSlider.setValue(config.satPct);
             satValText.setText(config.satPct + "%");
-            contrastSlider.setValue(config.contrastPct);
-            contrastValText.setText(config.contrastPct + "%");
+            syncGammaSliderForMode();
 
             bootSwitch.setChecked(config.bootAutoApply);
 
@@ -2155,7 +2178,7 @@ public final class MainActivity extends Activity {
 
     private void updateComputedReadouts() {
         ColorMath.Result cm = ColorMath.compute(
-                config.cct, config.tint, config.redPct, config.greenPct, config.bluePct, config.contrastPct);
+                config.cct, config.tint, config.redPct, config.greenPct, config.bluePct);
         cctReadout.setText(config.cct + " K");
         lumChip.setText(getString(R.string.lum_fmt, cm.lumRetentionPct));
 
@@ -2182,10 +2205,12 @@ public final class MainActivity extends Activity {
 
         if (sysMetaText != null && lastReport != null && backendReady) {
             String mat;
-            if (!config.enabled || cm.isIdentity) {
+            boolean gammaOvr = config.isGammaOverride(activeHwMode);
+            if (!config.enabled || (cm.isIdentity && !gammaOvr)) {
                 mat = "1.000 / 1.000 / 1.000";
-            } else if (config.contrastPct != TunerPrefs.DEFAULT_CONTRAST) {
-                mat = String.format(Locale.US, "%.3f / %.3f / %.3f (C%d%%)", cm.r, cm.g, cm.b, config.contrastPct);
+            } else if (gammaOvr) {
+                mat = String.format(Locale.US, "%.3f / %.3f / %.3f (γ%s)",
+                        cm.r, cm.g, cm.b, ColorMath.formatGamma(config.effectiveGammaX100(activeHwMode)));
             } else {
                 mat = String.format(Locale.US, "%.3f / %.3f / %.3f", cm.r, cm.g, cm.b);
             }
@@ -2194,7 +2219,7 @@ public final class MainActivity extends Activity {
         }
 
         if (btnResetTop != null) {
-            boolean tuned = !config.isNeutral();
+            boolean tuned = !config.isNeutral(activeHwMode);
             btnResetTop.setEnabled(tuned);
             btnResetTop.setAlpha(tuned ? 1f : 0.42f);
             btnResetTop.setTextColor(tuned ? c(R.color.err_text) : c(R.color.text_muted));
@@ -2235,7 +2260,9 @@ public final class MainActivity extends Activity {
             return;
         }
         previewSummaryText.setText(getString(R.string.preview_summary_fmt,
-                config.cct, config.satPct, config.contrastPct, gamutStr != null ? gamutStr : "-"));
+                config.cct, config.satPct,
+                ColorMath.formatGamma(config.effectiveGammaX100(activeHwMode)),
+                gamutStr != null ? gamutStr : "-"));
     }
 
     private void updatePresetChipStyles() {
@@ -2434,8 +2461,12 @@ public final class MainActivity extends Activity {
     }
 
     private void applyCurrent(boolean immediate) {
+        applyCurrent(immediate, false);
+    }
+
+    private void applyCurrent(boolean immediate, boolean forceIgc) {
         final TunerPrefs.Config snapshot = config;
-        SurfaceFlingerEngine.applyAsync(snapshot, immediate, (ok, detail) -> runOnUiThread(() -> {
+        SurfaceFlingerEngine.applyAsync(snapshot, immediate, forceIgc, (ok, detail) -> runOnUiThread(() -> {
             if (!isAlive()) return;
             if (!ok && immediate) {
                 if (PServerExecutor.isBlockedBySelinux()) {
@@ -2452,8 +2483,10 @@ public final class MainActivity extends Activity {
             InterferenceAuditor.AuditReport report = CalibrationManager.probe(getApplicationContext(), config);
             if (report.backendReady) {
                 SurfaceFlingerEngine.setCurrentHwModeHint(report.displayColorMode);
-                if (reapplyIfActive && config.enabled && !config.isNeutral()) {
-                    SurfaceFlingerEngine.applySync(config);
+                SurfaceFlingerEngine.setCalibratedProfileHint(report.calibActive);
+                TunerPrefs.saveCalibratedHint(getApplicationContext(), report.calibActive);
+                if (reapplyIfActive && config.enabled && !config.isNeutral(report.displayColorMode)) {
+                    SurfaceFlingerEngine.applySync(config, config.isGammaOverride(report.displayColorMode));
                     report = CalibrationManager.probe(getApplicationContext(), config);
                 }
             }
@@ -2471,6 +2504,7 @@ public final class MainActivity extends Activity {
         selinuxBlocked = r.selinuxBlocked;
         calibProbed = true;
         calibActive = r.calibActive;
+        SurfaceFlingerEngine.setCalibratedProfileHint(r.calibActive);
         extendedModesActive = r.extendedModesActive;
         hdrBrightModesActive = r.hdrBrightModesActive;
         calibFilePresent = r.calibFilePresent;
@@ -2478,6 +2512,9 @@ public final class MainActivity extends Activity {
             activeHwMode = r.displayColorMode;
             SurfaceFlingerEngine.setCurrentHwModeHint(r.displayColorMode);
         }
+        syncGammaSliderForMode();
+        updateComputedReadouts();
+        updatePreviewSummary();
 
         // Header Pill 1: PServer / su / Enforcing status
         if (r.backendReady) {

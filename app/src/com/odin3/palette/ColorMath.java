@@ -3,10 +3,12 @@ package com.odin3.palette;
 
 import android.graphics.Color;
 
+import java.util.Locale;
+
 /**
- * CIE 2015 2-degree daylight whitepoint & CIE 1960 UCS tint solver,
- * matching Odin3-ColorCalib's optical observer model, combined with manual RGB gains
- * and midpoint-anchored contrast for SurfaceFlinger's 4x4 affine PCC color matrix (1015).
+ * CIE 2015 2-degree daylight whitepoint & CIE 1960 UCS tint solver (matching Odin3-ColorCalib's
+ * optical observer model), manual RGB gains for SurfaceFlinger's 4x4 linear PCC matrix (1015),
+ * and 385-point 16-bit HPM PostBlendIGC nonlinear Gamma LUT generator for Qualcomm SM8750 DPU.
  */
 public final class ColorMath {
 
@@ -31,6 +33,9 @@ public final class ColorMath {
             {  0.0556434, -0.2040259,  1.0572252 }
     };
 
+    public static final int IGC_HPM_ENTRIES = 385;
+    public static final int IGC_MAX_VALUE = 65535;
+
     private static final double DU_ANCHOR;
     private static final double DV_ANCHOR;
     private static final double[] D65_SRGB_REF;
@@ -47,38 +52,18 @@ public final class ColorMath {
     private ColorMath() {}
 
     public static final class Result {
-        // Base normalized whitepoint * manual RGB gains (0.15..1.0)
+        // Normalized linear whitepoint * manual RGB gains (0.15..1.0), zero black-level offset
         public final float r;
         public final float g;
         public final float b;
-        // Contrast factor (0.70..1.30, neutral 1.0)
-        public final float contrast;
-        // Effective 4x4 affine matrix diagonals (r * contrast, ...)
-        public final float mR;
-        public final float mG;
-        public final float mB;
-        // Effective 4x4 affine matrix translation offsets (r * (1 - contrast) / 2, ...)
-        public final float tR;
-        public final float tG;
-        public final float tB;
         public final boolean isIdentity;
         public final int lumRetentionPct;
         public final int swatchColor;
 
-        Result(float r, float g, float b, float contrast,
-               float mR, float mG, float mB,
-               float tR, float tG, float tB,
-               boolean isIdentity, int lumRetentionPct, int swatchColor) {
+        Result(float r, float g, float b, boolean isIdentity, int lumRetentionPct, int swatchColor) {
             this.r = r;
             this.g = g;
             this.b = b;
-            this.contrast = contrast;
-            this.mR = mR;
-            this.mG = mG;
-            this.mB = mB;
-            this.tR = tR;
-            this.tG = tG;
-            this.tB = tB;
             this.isIdentity = isIdentity;
             this.lumRetentionPct = lumRetentionPct;
             this.swatchColor = swatchColor;
@@ -163,11 +148,96 @@ public final class ColorMath {
         return Math.max(0, Math.min(255, (int) Math.round(s * 255.0)));
     }
 
-    public static Result compute(int cct, int tint, int redPct, int greenPct, int bluePct) {
-        return compute(cct, tint, redPct, greenPct, bluePct, 100);
+    /** Standard piecewise IEC 61966-2-1 sRGB EOTF (matches Odin3-ColorCalib build_qdcm_v3.py). */
+    public static double srgbEotf(double v) {
+        if (v <= 0.0) return 0.0;
+        if (v >= 1.0) return 1.0;
+        return (v <= 0.04045) ? (v / 12.92) : Math.pow((v + 0.055) / 1.055, 2.4);
     }
 
-    public static Result compute(int cct, int tint, int redPct, int greenPct, int bluePct, int contrastPct) {
+    /** Native hardware baseline Gamma (x100) for each Odin 3 QDCM mode. */
+    public static int modeDefaultGammaX100(int hwMode) {
+        if (hwMode == 258) return 260; // Cinema DCI-P3: Gamma 2.60
+        if (hwMode == 259) return 240; // Retro BT.1886: Gamma 2.40
+        return TunerPrefs.BASE_GAMMA_SRGB; // Modes 0/1/3/256/257/260 & stock: 2.20
+    }
+
+    /** Format hundredths-of-gamma (e.g. 220 -> "2.20", 260 -> "2.60"). */
+    public static String formatGamma(int gammaX100) {
+        int g = Math.max(TunerPrefs.MIN_GAMMA, Math.min(TunerPrefs.MAX_GAMMA, gammaX100));
+        return String.format(Locale.US, "%.2f", g / 100.0);
+    }
+
+    /**
+     * Build a 385-entry 16-bit HPM PostBlendIGC LUT (0..65535) for SM8750 DPU DSPP IGC V5.0:
+     *  - Entries [0..256]   (257 pts): coarse ramp x = i / 256.0 over [0, 1]
+     *  - Entries [257..384] (128 pts): 4x high-precision shadow ramp x = j / 1024.0 over [0, 127/1024]
+     *
+     * Anchors exact black (0 -> 0) and exact white (1 -> 65535) with strict monotonicity so
+     * OLED true black (0.000 nit) is never lifted and near-black shadow steps are never crushed.
+     *
+     * Accepts absolute target Gamma in hundredths (180..280, or 0 = follow hwMode's native default):
+     *  - Calibrated Modes 258 (Cinema) / 259 (Retro): pure power-law x^(targetGamma), matching
+     *    QDCM Gamma26 (x^2.6) / Gamma24 (x^2.4) bit-for-bit at their mode defaults and moving
+     *    monotonically to any absolute target (e.g. 2.60 -> 2.40 genuinely brightens shadows).
+     *  - Calibrated sRGB-based modes (0/1/3/256/257/260): srgbEotf(x)^(targetGamma / 2.20),
+     *    matching QDCM Rec601 bit-for-bit at 2.20 while preserving the smooth sRGB dark toe.
+     *  - Uncalibrated stock (PostBlendGC OFF): pure relative power x^(targetGamma / 2.20) so
+     *    2.20 is exact linear passthrough and stock panel gamma is never double-applied.
+     */
+    public static int[] buildIgcLut385(int targetGammaX100, int hwMode, boolean calibrated) {
+        int effG = (targetGammaX100 == TunerPrefs.DEFAULT_GAMMA)
+                ? modeDefaultGammaX100(hwMode)
+                : Math.max(TunerPrefs.MIN_GAMMA, Math.min(TunerPrefs.MAX_GAMMA, targetGammaX100));
+        int[] lut = new int[IGC_HPM_ENTRIES];
+
+        for (int i = 0; i <= 256; i++) {
+            double x = i / 256.0;
+            double y = evalIgcSample(x, effG, hwMode, calibrated);
+            lut[i] = clampLut16(Math.round(y * IGC_MAX_VALUE));
+        }
+        for (int j = 0; j < 128; j++) {
+            double x = j / 1024.0;
+            double y = evalIgcSample(x, effG, hwMode, calibrated);
+            lut[257 + j] = clampLut16(Math.round(y * IGC_MAX_VALUE));
+        }
+
+        // Pin exact hardware endpoints and enforce non-decreasing monotonicity per segment
+        lut[0] = 0;
+        lut[256] = IGC_MAX_VALUE;
+        lut[257] = 0;
+        for (int i = 1; i <= 256; i++) {
+            if (lut[i] < lut[i - 1]) lut[i] = lut[i - 1];
+        }
+        for (int j = 1; j < 128; j++) {
+            if (lut[257 + j] < lut[257 + j - 1]) lut[257 + j] = lut[257 + j - 1];
+        }
+        return lut;
+    }
+
+    private static double evalIgcSample(double x, int effGammaX100, int hwMode, boolean calibrated) {
+        if (x <= 0.0) return 0.0;
+        if (x >= 1.0) return 1.0;
+        if (!calibrated) {
+            double ratio = effGammaX100 / (double) TunerPrefs.BASE_GAMMA_SRGB;
+            return (Math.abs(ratio - 1.0) < 1e-6) ? x : Math.pow(x, ratio);
+        }
+        if (hwMode == 258 || hwMode == 259) {
+            return Math.pow(x, effGammaX100 / 100.0);
+        }
+        double base = srgbEotf(x);
+        if (base <= 0.0) return 0.0;
+        double ratio = effGammaX100 / (double) TunerPrefs.BASE_GAMMA_SRGB;
+        return (Math.abs(ratio - 1.0) < 1e-6) ? base : Math.pow(base, ratio);
+    }
+
+    private static int clampLut16(long v) {
+        if (v <= 0L) return 0;
+        if (v >= IGC_MAX_VALUE) return IGC_MAX_VALUE;
+        return (int) v;
+    }
+
+    public static Result compute(int cct, int tint, int redPct, int greenPct, int bluePct) {
         double[] xyz = targetWhitepointXyz(cct, tint);
         double[] rgbRaw = matVec(M_XYZ_TO_SRGB, xyz);
 
@@ -183,21 +253,9 @@ public final class ColorMath {
         double g = clampGain(gw * (greenPct / 100.0));
         double b = clampGain(bw * (bluePct / 100.0));
 
-        double c = Math.max(0.70, Math.min(1.30, contrastPct / 100.0));
-        double offset = 0.5 * (1.0 - c);
-        double mR = r * c;
-        double mG = g * c;
-        double mB = b * c;
-        double tR = r * offset;
-        double tG = g * offset;
-        double tB = b * offset;
-
-        boolean identity = Math.abs(mR - 1.0) < 1e-4
-                && Math.abs(mG - 1.0) < 1e-4
-                && Math.abs(mB - 1.0) < 1e-4
-                && Math.abs(tR) < 1e-4
-                && Math.abs(tG) < 1e-4
-                && Math.abs(tB) < 1e-4;
+        boolean identity = Math.abs(r - 1.0) < 1e-4
+                && Math.abs(g - 1.0) < 1e-4
+                && Math.abs(b - 1.0) < 1e-4;
 
         int lumPct = (int) Math.round((0.2126 * r + 0.7152 * g + 0.0722 * b) * 100.0);
 
@@ -208,10 +266,7 @@ public final class ColorMath {
                 encodeSrgbChannel(b / maxVis)
         );
 
-        return new Result((float) r, (float) g, (float) b, (float) c,
-                (float) mR, (float) mG, (float) mB,
-                (float) tR, (float) tG, (float) tB,
-                identity, lumPct, swatch);
+        return new Result((float) r, (float) g, (float) b, identity, lumPct, swatch);
     }
 
     private static double clampGain(double v) {
